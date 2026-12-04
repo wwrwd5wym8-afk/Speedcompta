@@ -40,7 +40,7 @@
   const CATS = [["lbl", "Modifier les libellés et les textes", "Bouton « ✎ Modifier », Dénominations, Langues"], ["mod", "Paramétrer les modules, menus et onglets", "Boutons « ⚙ Paramétrer », ordre des modules, onglets des espaces"],
     ["look", "Apparence du logiciel", "Couleur, style, logo et écran d'ouverture, animations, présentation de l'accueil et de la balance"], ["adv", "Réglages avancés du logiciel", "Ergonomie, navigation, clavier, pagination, contrôles, GED, révision, publications, arrondis…"],
     ["edi", "Filigrane, couleurs et mentions des éditions", "Menus « Filigrane » et « Couleurs », réglages des éditions"], ["tools", "Outils de l'éditeur", "Maintenance, barèmes, journal d'activité"]];
-  const frz = () => Object.assign({ lbl: 1, mod: 1, look: 1, adv: 1, edi: 1, tools: 1 }, ((typeof CONFIG !== "undefined" && CONFIG.vente) || {}).frz || (venteCfg() || {}).frz || {});
+  const frz = () => { let z = null; try { z = ((typeof CONFIG !== "undefined" && CONFIG && CONFIG.vente) || {}).frz || (venteCfg() || {}).frz; } catch (e) { } return Object.assign({ lbl: 1, mod: 1, look: 1, adv: 1, edi: 1, tools: 1 }, z || {}); };
   const client = () => !!UI._aboPrev || !isAdmin();
   const F = k => client() && !!frz()[k];
   window.ofcFrozen = F;
@@ -99,5 +99,5 @@ html.ofc-noia .ai-fab{display:none!important}
 .ofc-card{margin-bottom:16px}.ofc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}
 .ofc-c{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;border:1px solid var(--line,#E5E7EB);cursor:pointer}.ofc-c.on{border-color:#6D28D9;background:#F5F3FF}.ofc-c b{display:block;font-size:13px}.ofc-c small{color:#6B7280}.ofc-c input{margin-top:3px;accent-color:#6D28D9}`;
   const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s);
-  flags();
+  try { flags(); } catch (e) { }
 })();

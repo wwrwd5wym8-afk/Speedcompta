@@ -35,6 +35,6 @@ const _mobSA = VIEWS.mobApp;
 VIEWS.mobApp = function () { return _mobSA.apply(this, arguments).replace(/<section class="card"><div class="card-h"><h3>Avec l'icône[\s\S]*?<\/section>/, "").replace(/<section class="card"><div class="card-h"><h3>Modifications avec Claude[\s\S]*?<\/section>/,
   `<section class="card"><div class="card-h"><h3>Mises à jour et données</h3></div><div class="card-b small" style="line-height:1.65">${esc(mobNom())} se met à jour tout seul : chaque nouvelle version publiée est installée à l'ouverture suivante. Vos sociétés et écritures sont enregistrées <b>sur cet appareil</b> : pour les retrouver sur un autre téléphone ou ordinateur, faites une sauvegarde (Paramètres › Exporter une sauvegarde) puis restaurez-la sur l'autre appareil.</div></section>`); };
 /* hors connexion et mises à jour : service worker */
-(function () { if (!("serviceWorker" in navigator) || location.protocol !== "https:") return;
+(function () { if (!("serviceWorker" in navigator) || location.protocol !== "https:" || /\/releases\/\d{8,}\//.test(location.pathname)) return;
   let reloaded = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (reloaded) return; reloaded = true; try { Store.flush && Store.flush(); } catch (e) { } setTimeout(() => location.reload(), 300); });
   window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").then(reg => { setInterval(() => reg.update().catch(() => { }), 30 * 60 * 1000); }).catch(() => { }); }); })();
