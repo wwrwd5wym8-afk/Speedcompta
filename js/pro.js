@@ -145,6 +145,7 @@
     if (UI.modal || document.querySelector(".pk-bg,#acPop")) return;
     if (e.key === "/" ) { e.preventDefault(); palette(); }
     else if (e.key === "?") { e.preventDefault(); keys(); }
+    else if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight") && typeof nhOn === "function" && nhOn()) return; /* l'historique de navigation s'en charge (un seul pas) */
     else if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); hist(-1); }
     else if (e.altKey && e.key === "ArrowRight") { e.preventDefault(); hist(1); }
   }, true);

@@ -1,0 +1,53 @@
+/* ============================================================================
+   Speedix moderne — couche de présentation pour tout le logiciel
+   - plus de « retour arrière » accidentel du navigateur quand on fait défiler un tableau
+     sur le pavé tactile (la flèche ronde noire de Firefox / Chrome) : on revient avec
+     le bouton ← de Speedix, Alt + ← ou Échap
+   - chiffres dans la police du logiciel (alignés), fin de la police « machine à écrire »
+   - tableaux : en-têtes discrets, lignes aérées, survol doux ; boutons, champs, cartes, pastilles
+     arrondis et homogènes ; anneau de focus visible ; barres de défilement fines
+   - apparition douce des pages
+   - Paramètres › Apparence : Oui / Non
+   ========================================================================== */
+function uimCfg() { let o = {}; try { o = (typeof S !== "undefined" && S && S.uimCfg) || JSON.parse(localStorage.getItem("sc:uim") || "{}") || {}; } catch (e) { } return Object.assign({ on: 1, swipe: 1, anim: 1 }, o); }
+(function () {
+  const css = `
+html.uim,html.uim body{overscroll-behavior-x:none}
+html.uim .br-scroll,html.uim .gr-grid,html.uim [class*="scroll"],html.uim .tbl-wrap,html.uim .main{overscroll-behavior-x:contain}
+html.uim{--r:9px;--card-r:16px}
+html.uim .mono,html.uim .t td.acc,html.uim .t .acc{font-family:inherit!important;font-variant-numeric:tabular-nums;letter-spacing:-.005em;font-size:inherit}
+html.uim .t th{font-size:10.5px;font-weight:700;letter-spacing:.07em;color:#7C8E8D;background:#FAFCFC;padding:9px 10px;border-bottom:1px solid #E6EDEC}
+html.uim .t td{padding:9px 10px;border-bottom:1px solid #F0F4F3;font-variant-numeric:tabular-nums}
+html.uim .t tbody tr{transition:background .12s ease}html.uim .t tr:hover td{background:#F4F9F8}
+html.uim .t tfoot td,html.uim .t tr.sub td{background:#F7FAF9;font-weight:700}
+html.uim .btn{border-radius:10px;padding:7px 13px;border-color:#E0E8E7;transition:background .12s,border-color .12s,box-shadow .12s,transform .08s}
+html.uim .btn:hover{border-color:#C6D6D4;background:#F6FAF9}html.uim .btn:active{transform:translateY(1px)}
+html.uim .btn.pri{background:#0F3D3E;border-color:#0F3D3E;color:#fff;box-shadow:0 6px 14px -10px rgba(15,61,62,.7)}html.uim .btn.pri:hover{background:#13585A;border-color:#13585A}
+html.uim .btn.sm{border-radius:9px;padding:5px 10px}
+html.uim .in,html.uim input.in,html.uim select.in,html.uim textarea.in{border-radius:9px;border-color:#DFE8E7;transition:border-color .12s,box-shadow .12s}
+html.uim .in:focus,html.uim select.in:focus,html.uim textarea.in:focus{border-color:#13585A;box-shadow:0 0 0 3px rgba(19,88,90,.13);outline:0}
+html.uim .panel,html.uim .card{border-radius:16px;border-color:#E6EDEC;box-shadow:0 1px 0 rgba(15,61,62,.03),0 10px 28px -24px rgba(15,61,62,.45)}
+html.uim .panel-h,html.uim .card-h{border-bottom-color:#EEF3F2}
+html.uim .pill{border-radius:999px;padding:2px 9px;font-weight:600}
+html.uim .banner{border-radius:12px}
+html.uim .modal{border-radius:18px;box-shadow:0 30px 80px -30px rgba(15,40,40,.55)}
+html.uim :focus-visible{outline:2px solid #13585A;outline-offset:2px}
+html.uim *{scrollbar-width:thin;scrollbar-color:#C9D6D4 transparent}
+html.uim ::-webkit-scrollbar{width:10px;height:10px}html.uim ::-webkit-scrollbar-thumb{background:#C9D6D4;border-radius:10px;border:2px solid transparent;background-clip:padding-box}html.uim ::-webkit-scrollbar-track{background:transparent}
+html.uim.uim-anim .main-in>*{animation:uimIn .22s ease-out both}@keyframes uimIn{from{opacity:0;transform:translateY(4px)}}
+@media(prefers-reduced-motion:reduce){html.uim.uim-anim .main-in>*{animation:none}}`;
+  const st = document.createElement("style"); st.id = "uimCss"; st.textContent = css; document.head.appendChild(st);
+  const apply = () => { const c = uimCfg(); document.documentElement.classList.toggle("uim", !!c.on); document.documentElement.classList.toggle("uim-anim", !!(c.on && c.anim)); };
+  apply();
+  /* l'animation d'entrée ne rejoue qu'au changement de page, pas à chaque frappe */
+  let lastV = null; const _mar = typeof modAfterRender === "function" ? modAfterRender : null;
+  if (_mar) modAfterRender = function () { const v = typeof UI !== "undefined" ? UI.view : ""; document.documentElement.classList.toggle("uim-anim", !!(uimCfg().on && uimCfg().anim && v !== lastV)); lastV = v; return _mar.apply(this, arguments); };
+  /* retour arrière par balayage horizontal : bloqué sauf si le contenu peut encore défiler (Chrome / Edge / Safari) */
+  document.addEventListener("wheel", ev => { if (!uimCfg().on || !uimCfg().swipe) return; if (Math.abs(ev.deltaX) <= Math.abs(ev.deltaY) || !ev.deltaX) return;
+    let el = ev.target; while (el && el !== document.body) { if (el.scrollWidth > el.clientWidth + 1) { const cs = getComputedStyle(el); if (/(auto|scroll)/.test(cs.overflowX)) { const atL = el.scrollLeft <= 0, atR = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1; if ((ev.deltaX < 0 && !atL) || (ev.deltaX > 0 && !atR)) return; break; } } el = el.parentElement; }
+    ev.preventDefault(); }, { passive: false });
+  if (typeof CHG !== "undefined") CHG.uimCfg = el => { const o = Object.assign(uimCfg(), { [el.dataset.k]: el.value === "1" ? 1 : 0 }); if (typeof S !== "undefined" && S) S.uimCfg = o; try { localStorage.setItem("sc:uim", JSON.stringify(o)); } catch (e) { } if (typeof Store !== "undefined") Store.touch(); apply(); toast("Réglage enregistré"); render(); };
+  const _p = typeof VIEWS !== "undefined" && VIEWS.params; if (typeof _p === "function") VIEWS.params = function () { const h = _p.apply(this, arguments); const c = uimCfg(); const sel = (k, l, hint) => `<label class="f">${l}<select class="in" data-ch="uimCfg" data-k="${k}"><option value="1" ${c[k] ? "selected" : ""}>Oui</option><option value="0" ${c[k] ? "" : "selected"}>Non</option></select>${hint ? `<small class="muted">${hint}</small>` : ""}</label>`;
+    const card = `<section class="panel" style="margin-bottom:14px"><div class="panel-h"><h2>🎨 Apparence moderne</h2></div><div class="panel-b"><div class="grid g2">${sel("on", "Présentation moderne dans tout le logiciel", "Chiffres alignés dans la police du logiciel, tableaux aérés, boutons et champs arrondis, focus visible.")}${sel("swipe", "Bloquer le retour arrière accidentel du navigateur", "Le balayage horizontal du pavé tactile ne quitte plus la page ; revenez avec ← ou Alt + ←.")}${sel("anim", "Apparition douce des pages")}</div></div></section>`;
+    const i = h.indexOf('<div class="grid g2">'); return i < 0 ? h + card : h.slice(0, i) + card + h.slice(i); };
+})();
