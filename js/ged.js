@@ -188,10 +188,10 @@ Object.assign(F2ACT, {
 });
 Object.assign(F2CHG, {
   gedAll: el => { const st = gdUI(); st.sel = el.checked ? gdItems(st).map(x => x.t + ":" + x.id) : []; render(); },
-  gedUp: el => { const fs = [...el.files]; el.value = ""; const p = gdTarget(); if (fs.length) gedUpload(fs, p == null || p === "" ? gdEnsureFolder("", "Divers") : p); },
+  gedUp: el => { const fs = [...el.files]; el.value = ""; const p = gdTarget(); if (fs.length) gedUpload(fs, p == null || p === "" ? (typeof gdEnsurePath === "function" ? gdEnsurePath("Divers") : gdEnsureFolder("", "Divers")) : p); },
   gedUpDir: el => { const fs = [...el.files]; el.value = ""; gdUploadTree(fs); }
 });
-async function gdUploadTree(fs) { const base = gdTarget(); const root = base == null ? "" : base; const groups = {}; fs.forEach(f => { const parts = (f.webkitRelativePath || f.name).split("/").slice(0, -1); let p = root; parts.forEach(n => { p = gdEnsureFolder(p, n); }); (groups[p] ||= []).push(f); }); for (const [p, L] of Object.entries(groups)) await gedUpload(L, p === "" ? gdEnsureFolder("", "Divers") : p); }
+async function gdUploadTree(fs) { const base = gdTarget(); const root = base == null ? "" : base; const groups = {}; fs.forEach(f => { const parts = (f.webkitRelativePath || f.name).split("/").slice(0, -1); let p = root; parts.forEach(n => { p = gdEnsureFolder(p, n); }); (groups[p] ||= []).push(f); }); for (const [p, L] of Object.entries(groups)) await gedUpload(L, p === "" ? (typeof gdEnsurePath === "function" ? gdEnsurePath("Divers") : gdEnsureFolder("", "Divers")) : p); }
 async function gdReadEntries(items) { const out = []; const walk = (en, path) => new Promise(res => { if (en.isFile) en.file(f => { try { Object.defineProperty(f, "webkitRelativePath", { value: path + f.name }); } catch (e) { } out.push(f); res(); }, () => res()); else if (en.isDirectory) { const r = en.createReader(); const all = []; const rd = () => r.readEntries(async es => { if (!es.length) { for (const e of all) await walk(e, path + en.name + "/"); res(); } else { all.push(...es); rd(); } }, () => res()); rd(); } else res(); }); const ens = [...items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean); for (const e of ens) await walk(e, ""); return out; }
 /* glisser-déposer : fichiers du poste et déplacement interne */
 document.addEventListener("dragstart", ev => { if (UI.view !== "ged") return; const r = ev.target.closest && ev.target.closest("[data-gdi]"); if (!r) return; const st = gdUI(); const k = r.dataset.gdi; if (!st.sel.includes(k)) st.sel = [k]; GD_DRAG = st.sel.slice(); try { ev.dataTransfer.setData("text/plain", "ged"); ev.dataTransfer.effectAllowed = "move"; } catch (e) { } });
@@ -203,7 +203,7 @@ document.addEventListener("drop", async ev => { if (UI.view !== "ged") return; c
   if (dest == null) { toast("Ouvrez un dossier pour y déposer des fichiers."); return; }
   const its = ev.dataTransfer.items; const hasDir = its && [...its].some(i => i.webkitGetAsEntry && i.webkitGetAsEntry() && i.webkitGetAsEntry().isDirectory);
   if (hasDir) { const fs = await gdReadEntries(its); const sv = st.f; st.f = dest; await gdUploadTree(fs); st.f = sv; render(); return; }
-  const fs = [...(ev.dataTransfer.files || [])]; if (fs.length) gedUpload(fs, dest === "" ? gdEnsureFolder("", "Divers") : dest); }, true);
+  const fs = [...(ev.dataTransfer.files || [])]; if (fs.length) gedUpload(fs, dest === "" ? (typeof gdEnsurePath === "function" ? gdEnsurePath("Divers") : gdEnsureFolder("", "Divers")) : dest); }, true);
 /* double-clic, clic droit, clavier, fermeture des menus */
 
 document.addEventListener("click", ev => { const c = document.getElementById("gdCtx"); if (c && !ev.target.closest("#gdCtx")) c.remove(); else if (c) setTimeout(() => c.remove(), 0); if (UI.view !== "ged") return; const st = UI.sub.ged; if (st && st.menu && !ev.target.closest(".wx-dd")) { st.menu = null; render(); } if (st && st.sel && st.sel.length && ev.target.closest(".wx-main") && !ev.target.closest("[data-gdi]") && !ev.target.closest("button,input,a")) { st.sel = []; render(); } });
