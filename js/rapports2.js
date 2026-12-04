@@ -72,7 +72,7 @@ function rpAnnDocx(ex) { const st = rpAnnSt(ex); const M = rpAnnModel(ex); const
 
 /* ---------------- masquer « Speedix » dans les exports ---------------- */
 const rpCfg = () => (S && (S.exportCfg ||= { noBrand: false, mention: "" })) || { noBrand: false };
-const rpBrandNames = () => [...new Set(["SpeedCompta", (typeof CONFIG !== "undefined" && CONFIG.branding && CONFIG.branding.nom) || ""].filter(x => x && x.length > 2))];
+const rpBrandNames = () => [...new Set([(typeof CONFIG !== "undefined" && CONFIG && CONFIG.branding && CONFIG.branding.nom) || "Speedix", "Speedix", "SpeedCompta"].filter(x => x && x.length > 2))];
 function rpDebrand(s) { if (typeof s !== "string" || !S || !rpCfg().noBrand) return s; const rep = (rpCfg().mention || "").trim(); let t = s;
   for (const nm of rpBrandNames()) { const re = nm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); t = t.replace(new RegExp("\\s*(établie?s?|générée?s?|réalisée?s?|produite?s?|calculée?s?|archivée?s?)\\s+(avec|par|dans|via)\\s+" + re, "gi"), rep ? " $1 par " + rep : " $1").replace(new RegExp("\\s*(avec|par|via|dans)\\s+" + re + "\\b", "gi"), rep ? " $1 " + rep : "").replace(new RegExp("\\(\\s*" + re + "\\s*\\)", "gi"), rep ? "(" + rep + ")" : "").replace(new RegExp(re, "gi"), rep); }
   return t.replace(/\s{2,}/g, " ").replace(/\s+([.,;:])/g, "$1"); }
