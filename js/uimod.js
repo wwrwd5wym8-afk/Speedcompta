@@ -78,3 +78,10 @@ html.uim.uim-anim .main-in>*{animation:uimIn .22s ease-out both}@keyframes uimIn
     const card = `<section class="panel" style="margin-bottom:14px"><div class="panel-h"><h2>🎨 Apparence moderne</h2></div><div class="panel-b"><div class="grid g2">${sel("on", "Présentation moderne dans tout le logiciel", "Chiffres alignés dans la police du logiciel, tableaux aérés, boutons et champs arrondis, focus visible.")}${sel("swipe", "Geste de retour moderne (balayage)", "Balayez à deux doigts vers la droite sur le pavé tactile (ou depuis le bord gauche sur tablette) : Speedix revient à la page précédente ; vers la gauche : page suivante. Aussi : ← ou Alt + ←.")}${sel("anim", "Apparition douce des pages")}</div></div></section>`;
     const i = h.indexOf('<div class="grid g2">'); return i < 0 ? h + card : h.slice(0, i) + card + h.slice(i); };
 })();
+
+/* Plan comptable rangé dans les Paramètres du logiciel : onglets communs Paramètres / Plan comptable */
+(function () {
+  if (typeof VIEWS === "undefined") return;
+  const bar = on => `<div class="sp-bar"><div class="sp-t"><span class="sp-k">Paramètres ›</span> <b>${on === "plan" ? "Plan comptable" : "Paramètres du logiciel"}</b></div><div class="sp-tabs" role="tablist"><button role="tab" class="sp-tab ${on === "params" ? "on" : ""}" aria-selected="${on === "params"}" data-act="go" data-v="params">Paramètres du logiciel</button><button role="tab" class="sp-tab ${on === "plan" ? "on" : ""}" aria-selected="${on === "plan"}" data-act="go" data-v="plan">Plan comptable</button><span class="sp-sp"></span></div></div>`;
+  ["params", "plan"].forEach(v => { const f = VIEWS[v]; if (typeof f !== "function") return; VIEWS[v] = function () { const h = f.apply(this, arguments); return typeof S !== "undefined" && S ? bar(v) + h : h; }; });
+})();
