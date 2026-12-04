@@ -13,5 +13,7 @@ jobs:
         run: |
           URL=$(grep -o 'https://[a-z0-9]*\.supabase\.co' <(curl -s https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref_name }}/js/sc_config.js))
           KEY=$(curl -s https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref_name }}/js/sc_config.js | grep -o 'sb_publishable_[A-Za-z0-9_-]*')
-          curl -s -o /dev/null -w "auth %{http_code}\n" "$URL/auth/v1/health" -H "apikey: $KEY"
-          curl -s -o /dev/null -w "rest %{http_code}\n" "$URL/rest/v1/sc_docs?select=path&limit=1" -H "apikey: $KEY"
+          echo "Hôte : $URL"; getent hosts "${URL#https://}" || echo "DNS : hôte introuvable (projet en pause ou supprimé)"
+          curl -s -o /dev/null -w "auth %{http_code}\n" "$URL/auth/v1/health" -H "apikey: $KEY" || true
+          curl -s -o /dev/null -w "rest %{http_code}\n" "$URL/rest/v1/sc_docs?select=path&limit=1" -H "apikey: $KEY" || true
+          getent hosts "${URL#https://}" >/dev/null
