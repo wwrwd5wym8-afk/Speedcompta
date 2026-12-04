@@ -68,8 +68,8 @@
   function actions() { const A = [];
     A.push({ g: "Actions", ic: "✨", lib: "Quoi de neuf ?", run: news, key: "a:news" });
     A.push({ g: "Actions", ic: "⌨️", lib: "Raccourcis clavier", sub: "?", run: keys, key: "a:keys" });
-    A.push({ g: "Actions", ic: "🔍", lib: "Agrandir l'affichage", sub: "Ctrl +", run: () => zoomBy(1), key: "a:z+" });
-    A.push({ g: "Actions", ic: "🔎", lib: "Réduire l'affichage", sub: "Ctrl −", run: () => zoomBy(-1), key: "a:z-" });
+    A.push({ g: "Actions", ic: "🔍", lib: "Agrandir l'affichage", sub: "taille du texte", run: () => zoomBy(1), key: "a:z+" });
+    A.push({ g: "Actions", ic: "🔎", lib: "Réduire l'affichage", sub: "taille du texte", run: () => zoomBy(-1), key: "a:z-" });
     A.push({ g: "Actions", ic: "↺", lib: "Taille d'affichage normale", run: () => setZoom(1), key: "a:z0" });
     if (window.SC_ACCT_LOGOUT) { A.push({ g: "Actions", ic: "↪", lib: "Se déconnecter", run: () => SC_ACCT_LOGOUT(false), key: "a:out" }); }
     return A; }
@@ -127,10 +127,11 @@
   window.SC_NEWS = news; window.SC_KEYS = keys;
 
   /* ---------- taille d'affichage ---------- */
-  const Z = [0.9, 1, 1.1, 1.25];
-  function setZoom(z) { z = Math.max(0.9, Math.min(1.25, z)); LSS("sc:zoom", z); document.documentElement.style.zoom = z === 1 ? "" : String(z); if (z !== 1) toast("Affichage : " + Math.round(z * 100) + " %"); }
+  const Z = [0.8, 0.9, 1, 1.1, 1.25];
+  function setZoom(z) { const old = LSG("sc:zoom", 1); z = Math.max(0.8, Math.min(1.25, z)); LSS("sc:zoom", z); document.documentElement.style.zoom = z === 1 ? "" : String(z); document.documentElement.style.setProperty("--scz", String(z)); toast(Math.abs(old - z) < .001 && z !== 1 ? "Affichage : " + Math.round(z * 100) + " % (" + (z >= 2 ? "maximum" : "minimum") + ")" : "Affichage : " + Math.round(z * 100) + " %" + (z === 1 ? " (normal)" : "")); try { window.dispatchEvent(new Event("sc:zoom")); } catch (e) { } }
+  window.scZoomBy = d => zoomBy(d); window.scSetZoom = z => setZoom(z);
   function zoomBy(d) { const z = LSG("sc:zoom", 1); let i = Z.findIndex(x => Math.abs(x - z) < .01); if (i < 0) i = 1; setZoom(Z[Math.max(0, Math.min(Z.length - 1, i + d))]); }
-  { const z = LSG("sc:zoom", 1); if (z !== 1) document.documentElement.style.zoom = String(z); }
+  { const z = LSG("sc:zoom", 1); if (z !== 1) { document.documentElement.style.zoom = String(z); document.documentElement.style.setProperty("--scz", String(z)); } }
 
   /* ---------- clavier global ---------- */
   const typing = t => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
@@ -138,9 +139,8 @@
     const mod = e.ctrlKey || e.metaKey;
     if (mod && !e.shiftKey && !e.altKey && (e.key === "k" || e.key === "K")) { e.preventDefault(); P ? closeP() : palette(); return; }
     if (P) return;
-    if (mod && (e.key === "+" || e.key === "=")) { e.preventDefault(); zoomBy(1); return; }
-    if (mod && (e.key === "-" || e.key === "_")) { e.preventDefault(); zoomBy(-1); return; }
-    if (mod && e.key === "0") { e.preventDefault(); setZoom(1); return; }
+    /* Ctrl/Cmd +, −, 0 : zoom natif du navigateur (la mise en page s'adapte, comme sur tout site). On retire seulement l'ancien zoom interne s'il était actif. */
+    if (mod && !e.altKey && (e.key === "+" || e.key === "=" || e.key === "-" || e.key === "_" || e.key === "0" || e.key === "à" || /^(Equal|Minus|NumpadAdd|NumpadSubtract|Numpad0|Digit0)$/.test(e.code))) { if (LSG("sc:zoom", 1) !== 1) { LSS("sc:zoom", 1); document.documentElement.style.zoom = ""; document.documentElement.style.removeProperty("--scz"); } return; }
     if (typing(e.target) || mod || e.altKey && !/Arrow/.test(e.key)) return;
     if (UI.modal || document.querySelector(".pk-bg,#acPop")) return;
     if (e.key === "/" ) { e.preventDefault(); palette(); }
