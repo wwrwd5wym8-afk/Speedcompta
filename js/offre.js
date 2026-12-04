@@ -23,9 +23,18 @@
   /* groupes du menu : verrouillés quand aucun de leurs écrans n'est accessible */
   const grpMods = k => { const n = NAV2.find(x => x[0] === k); if (!n) return []; return [...new Set((n[2] || []).map(v => ABO_V2M[v]).filter(Boolean))]; };
   const ALWAYS = new Set(["dossiers", "accueil", "params", "vente", "learn", "contacts"]);
-  const grpLocked = k => { if (ALWAYS.has(k) || !aboMods()) return false; const M = grpMods(k); return M.length > 0 && M.every(m => !aboOK(m)); };
-  const _nv = navVisible; navVisible = function (k) { if (grpLocked(k) && !aboLockShow()) return false; return _nv.apply(this, arguments); };
+  const grpLocked = k => { if (ALWAYS.has(k) || !aboMods()) return false; const M = grpMods(k); if (!M.length) return false; if (k === "compta") return M.every(m => !aboOK(m)); const n = NAV2.find(x => x[0] === k); const first = n && (n[2] || []).map(v => ABO_V2M[v]).find(Boolean); return first ? !aboOK(first) : M.every(m => !aboOK(m)); };
+  /* côté client (et en aperçu) : les modules non inclus n'existent pas dans les menus, sans cadenas */
+  const isCli = () => !!UI._aboPrev || (typeof isAdmin === "function" && !isAdmin());
+  const _nv = navVisible; navVisible = function (k) { if (grpLocked(k) && (isCli() || !aboLockShow())) return false; return _nv.apply(this, arguments); };
   const _nl = navLabel; navLabel = function (k, l) { const s = _nl.apply(this, arguments); return grpLocked(k) && !/🔒/.test(s) ? s + " 🔒" : s; };
+  const hideSub = () => { NAV2.forEach(n => { const d = Object.getOwnPropertyDescriptor(n, 3); if (!d || (d.get && d.get._ofc)) return; const g = d.get, val = d.value; if (!g && !Array.isArray(val)) return;
+      const nd = { get() { const L = g ? g.call(n) : val; if (!Array.isArray(L) || !isCli() || !aboMods()) return L; return L.filter(x => aboViewOK(x[0])).map(x => [x[0], String(x[1]).replace(/\s*🔒/g, "")].concat(x.slice(2))); }, set(v) { if (d.set) d.set.call(n, v); else if (Array.isArray(val)) val.splice(0, val.length, ...v); }, enumerable: true, configurable: true }; nd._ofc = 1; Object.defineProperty(n, 3, nd); Object.getOwnPropertyDescriptor(n, 3).get._ofc = 1; }); };
+  hideSub(); setTimeout(hideSub, 0);
+  /* onglets des espaces : seuls ceux des modules inclus */
+  const SP_RAW = {}; const spMain = k => SP_RAW[k] !== undefined ? SP_RAW[k] : null;
+  const hideTabs = () => { try { Object.values(SPACES).forEach(sp => { if (!sp || sp._ofcT) return; const T = sp.tabs; if (!Array.isArray(T)) return; sp._ofcT = 1; try { const k0 = Object.keys(SPACES).find(x => SPACES[x] === sp); SP_RAW[k0] = T.map(t => ABO_V2M[t[0]]).find(Boolean) || null; } catch (e) { } Object.defineProperty(sp, "tabs", { get() { if (!isCli() || !aboMods()) return T; return T.filter(t => aboViewOK(t[0])); }, set(v) { T.splice(0, T.length, ...v); }, enumerable: true, configurable: true }); }); } catch (e) { } };
+  hideTabs(); setTimeout(hideTabs, 0);
 
   /* ---------- 2. éléments réservés à l'éditeur ---------- */
   const CATS = [["lbl", "Modifier les libellés et les textes", "Bouton « ✎ Modifier », Dénominations, Langues"], ["mod", "Paramétrer les modules, menus et onglets", "Boutons « ⚙ Paramétrer », ordre des modules, onglets des espaces"],
@@ -46,7 +55,12 @@
   setTimeout(() => { Object.entries(ACT_CAT).forEach(([a, c]) => { const f = ACT[a]; if (typeof f !== "function" || f._ofc) return; const g = function () { if (F(c)) { toast("Réservé à l'éditeur du logiciel."); return; } return f.apply(this, arguments); }; g._ofc = 1; ACT[a] = g; });
     if (typeof nmToggle === "function") { const _t = nmToggle; nmToggle = function (v) { if (F("lbl") && v !== false) { toast("Réservé à l'éditeur du logiciel."); return; } return _t.apply(this, arguments); }; } }, 0);
   /* classes sur <html> : masquage instantané des boutons concernés */
-  const flags = () => { const h = document.documentElement; CATS.forEach(([k]) => h.classList.toggle("ofc-" + k, F(k))); h.classList.toggle("ofc-client", client()); h.classList.toggle("ofc-noia", !aboOK("ia")); };
+  const ACT_MOD = { facture: "cli", factureRapide: "cli", venteNew: "cli", payInv: "cli", tiersFiche: null };
+  const prune = () => { if (!isCli() || !aboMods()) return; const root = document.querySelector(".main-in"); if (!root) return;
+    root.querySelectorAll("[data-act=spTab][data-sp]").forEach(e => { if (e.classList.contains("sp-tab")) return; const sp = SPACES[e.dataset.sp]; if (!sp) return; const T = sp.tabs || []; const main = (spMain(e.dataset.sp)); if (!T.length || (main && !aboOK(main))) e.style.display = "none"; });
+    root.querySelectorAll("[data-act=go][data-v]").forEach(e => { if (!aboViewOK(e.dataset.v)) e.style.display = "none"; });
+    root.querySelectorAll("[data-act]").forEach(e => { const k = ACT_MOD[e.dataset.act]; if (k && !aboOK(k)) e.style.display = "none"; }); };
+  const flags = () => { try { prune(); } catch (e) { } const h = document.documentElement; CATS.forEach(([k]) => h.classList.toggle("ofc-" + k, F(k))); h.classList.toggle("ofc-client", client()); h.classList.toggle("ofc-noia", !aboOK("ia")); };
   if (typeof modAfterRender === "function") { const _m = modAfterRender; modAfterRender = function () { const r = _m.apply(this, arguments); try { flags(); } catch (e) { } return r; }; }
   /* Paramètres : le client ne garde que les réglages de son entreprise */
   const SEC = [[/Filigrane|Couleurs des éditions|Mentions sur les éditions|Diaporama/i, "edi"], [/Couleur du logiciel|Apparence|Logo et ouverture|Animations|Accueil|présentation pro/i, "look"], [/^(Identité de l'entreprise|Activité et régimes|Régimes fiscaux|Exercices|Sauvegarde)$/i, "keep"]];
@@ -65,7 +79,7 @@
   ACT.ofcPrevSwitch = el => { const id = el.value || el.dataset.o; if (!id) return; enter(id); flags(); render(); };
   CHG.ofcPrevSwitch = el => ACT.ofcPrevSwitch(el);
   const _sh = shell; shell = function () { let h = _sh.apply(this, arguments); if (!UI._aboPrev) return h; const o = aboOffer(UI._aboPrev) || {}; const M = aboMods();
-    const bar = `<div class="ofc-bar"><span class="ofc-eye">👁</span><div><b>Aperçu client · offre ${esc(o.nom || "")}${o.prix != null ? " · " + eur0(o.prix) + " HT" : ""}</b><small>Vous êtes dans la peau d'un client : ${M ? M.length + " module(s) inclus" : "tous les modules"}, fonctions éditeur masquées. Données du dossier ouvert.</small></div><select class="in sm" data-ch="ofcPrevSwitch" title="Voir une autre offre">${(venteCfg().offres || []).map(x => `<option value="${esc(x.id)}" ${x.id === o.id ? "selected" : ""}>${esc(x.nom)}</option>`).join("")}</select><button class="btn sm pri" data-act="aboPrevExit">Quitter l'aperçu</button></div>`;
+    const bar = `<div class="ofc-bar"><span class="ofc-eye">👁</span><div><b>Aperçu client · offre ${esc(o.nom || "")}${o.prix != null ? " · " + eur0(o.prix) + " HT" : ""}</b><small>Vous êtes dans la peau d'un client : ${M ? M.length + " module(s) inclus" : "tous les modules"}, modules non inclus invisibles, fonctions éditeur masquées. Données du dossier ouvert.</small></div><select class="in sm" data-ch="ofcPrevSwitch" title="Voir une autre offre">${(venteCfg().offres || []).map(x => `<option value="${esc(x.id)}" ${x.id === o.id ? "selected" : ""}>${esc(x.nom)}</option>`).join("")}</select><button class="btn sm pri" data-act="aboPrevExit">Quitter l'aperçu</button></div>`;
     h = h.replace(/<div class="banner abo-prevbar">[\s\S]*?Quitter l'aperçu<\/button><\/div>/, ""); return h.replace('<div class="main-in">', '<div class="main-in">' + bar); };
 
   /* ---------- carte éditeur : éléments figés ---------- */
