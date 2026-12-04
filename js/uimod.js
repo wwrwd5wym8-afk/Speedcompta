@@ -12,6 +12,13 @@
 function uimCfg() { let o = {}; try { o = (typeof S !== "undefined" && S && S.uimCfg) || JSON.parse(localStorage.getItem("sc:uim") || "{}") || {}; } catch (e) { } return Object.assign({ on: 1, swipe: 1, anim: 1 }, o); }
 (function () {
   const css = `
+#uimSw{position:fixed;top:50%;z-index:2147483000;display:flex;align-items:center;gap:10px;padding:8px 16px 8px 8px;border-radius:999px;background:rgba(17,24,39,calc(.55 + .35*var(--p)));color:#fff;font:600 13px/1.2 Inter,system-ui,sans-serif;box-shadow:0 10px 30px rgba(15,23,42,.25);transform:translateY(-50%) translateX(calc(-110% + 130% * var(--p)));opacity:calc(.3 + .7*var(--p));transition:background .15s,opacity .15s;pointer-events:none;max-width:60vw;white-space:nowrap}
+#uimSw.l{left:14px}#uimSw.r{right:14px;flex-direction:row-reverse;padding:8px 8px 8px 16px;transform:translateY(-50%) translateX(calc(110% - 130% * var(--p)))}
+#uimSw i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:conic-gradient(#6366f1 calc(var(--p)*360deg),rgba(255,255,255,.16) 0);flex:none}
+#uimSw i svg{background:#111827;border-radius:50%;padding:5px;width:28px;height:28px}
+#uimSw.ok{background:#4f46e5}#uimSw.ok i svg{background:#4f46e5}#uimSw.ok i{background:#fff}
+#uimSw.no{background:rgba(100,116,139,.8)}#uimSw.no i{background:rgba(255,255,255,.2)}
+#uimSw.out{opacity:0!important;transition:opacity .2s}
 html.uim,html.uim body{overscroll-behavior-x:none}
 html.uim .br-scroll,html.uim .gr-grid,html.uim [class*="scroll"],html.uim .tbl-wrap,html.uim .main{overscroll-behavior-x:contain}
 html.uim{--r:9px;--card-r:16px}
@@ -42,12 +49,32 @@ html.uim.uim-anim .main-in>*{animation:uimIn .22s ease-out both}@keyframes uimIn
   /* l'animation d'entrée ne rejoue qu'au changement de page, pas à chaque frappe */
   let lastV = null; const _mar = typeof modAfterRender === "function" ? modAfterRender : null;
   if (_mar) modAfterRender = function () { const v = typeof UI !== "undefined" ? UI.view : ""; document.documentElement.classList.toggle("uim-anim", !!(uimCfg().on && uimCfg().anim && v !== lastV)); lastV = v; return _mar.apply(this, arguments); };
-  /* retour arrière par balayage horizontal : bloqué sauf si le contenu peut encore défiler (Chrome / Edge / Safari) */
-  document.addEventListener("wheel", ev => { if (!uimCfg().on || !uimCfg().swipe) return; if (Math.abs(ev.deltaX) <= Math.abs(ev.deltaY) || !ev.deltaX) return;
-    let el = ev.target; while (el && el !== document.body) { if (el.scrollWidth > el.clientWidth + 1) { const cs = getComputedStyle(el); if (/(auto|scroll)/.test(cs.overflowX)) { const atL = el.scrollLeft <= 0, atR = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1; if ((ev.deltaX < 0 && !atL) || (ev.deltaX > 0 && !atR)) return; break; } } el = el.parentElement; }
-    ev.preventDefault(); }, { passive: false });
+  /* geste de retour moderne : balayage horizontal (pavé tactile deux doigts, ou doigt depuis le bord sur écran tactile)
+     → indicateur Speedix qui se remplit, puis retour / avance dans l'historique interne (nhGo). Le geste du navigateur est neutralisé. */
+  const SW = { acc: 0, t: 0, el: null, lock: 0 };
+  const canNav = d => { try { if (typeof NH !== "undefined" && NH.list) return d < 0 ? NH.i > 0 : NH.i < NH.list.length - 1; } catch (e) { } return d < 0; };
+  const labNav = d => { try { const x = NH.list[NH.i + d]; if (x && x.lab) return String(x.lab).split(" › ").pop(); } catch (e) { } return d < 0 ? "Retour" : "Suivant"; };
+  const doNav = d => { try { if (typeof UI !== "undefined" && UI._brxF) { UI._brxF = false; try { brxNatif(false); } catch (e) { } document.body.classList.remove("brx-focus"); } } catch (e) { }
+    try { if (typeof nhGo === "function" && canNav(d)) { nhGo(d); return; } } catch (e) { } if (d < 0 && typeof go === "function") go("dashboard"); };
+  const ind = () => { if (SW.el && SW.el.isConnected) return SW.el; const e = document.createElement("div"); e.id = "uimSw"; document.body.appendChild(e); return SW.el = e; };
+  const show = (dir, p) => { const e = ind(); const ok = p >= 1; e.className = "uim-sw " + (dir < 0 ? "l" : "r") + (ok ? " ok" : "") + (canNav(dir) ? "" : " no");
+    e.style.setProperty("--p", Math.min(1, p).toFixed(3));
+    e.innerHTML = `<i><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${dir < 0 ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"}"/></svg></i><span>${canNav(dir) ? (ok ? "Relâchez · " : "") + esc(labNav(dir)).slice(0, 34) : (dir < 0 ? "Début de l'historique" : "Rien après")}</span>`; };
+  const hide = () => { if (SW.el) { SW.el.classList.add("out"); const e = SW.el; setTimeout(() => e.remove(), 220); SW.el = null; } SW.acc = 0; };
+  const TH = 140;
+  const finish = () => { const d = SW.acc < 0 ? -1 : 1, ok = Math.abs(SW.acc) >= TH && canNav(d); hide(); if (ok) { SW.lock = Date.now() + 350; doNav(d); } };
+  document.addEventListener("wheel", ev => { if (!uimCfg().on || !uimCfg().swipe) return; if (Math.abs(ev.deltaX) <= Math.abs(ev.deltaY) * 1.2 || !ev.deltaX) return;
+    let el = ev.target; while (el && el !== document.body && el.nodeType === 1) { if (el.scrollWidth > el.clientWidth + 1) { const cs = getComputedStyle(el); if (/(auto|scroll)/.test(cs.overflowX)) { const atL = el.scrollLeft <= 0, atR = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1; if ((ev.deltaX < 0 && !atL) || (ev.deltaX > 0 && !atR)) { if (SW.el) hide(); return; } break; } } el = el.parentElement; }
+    ev.preventDefault(); if (UI && UI.modal) return; if (Date.now() < SW.lock) return;
+    const dx = ev.deltaMode === 1 ? ev.deltaX * 16 : ev.deltaX; if (SW.acc && Math.sign(dx) !== Math.sign(SW.acc) && Math.abs(SW.acc) < 30) SW.acc = 0; SW.acc += dx;
+    show(SW.acc < 0 ? -1 : 1, Math.abs(SW.acc) / TH); clearTimeout(SW.t); SW.t = setTimeout(finish, 160); }, { passive: false });
+  /* écrans tactiles : glisser depuis le bord gauche (retour) ou droit (avance) */
+  let T = null;
+  document.addEventListener("touchstart", ev => { if (!uimCfg().on || !uimCfg().swipe || ev.touches.length !== 1) { T = null; return; } const x = ev.touches[0].clientX, w = innerWidth; T = x < 28 ? { d: -1, x, y: ev.touches[0].clientY } : x > w - 28 ? { d: 1, x, y: ev.touches[0].clientY } : null; }, { passive: true });
+  document.addEventListener("touchmove", ev => { if (!T) return; const t = ev.touches[0], dx = t.clientX - T.x, dy = t.clientY - T.y; if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 12) { T = null; hide(); return; } const a = dx * -T.d * -1; T.p = Math.max(0, (T.d < 0 ? dx : -dx)) / 110; if (T.p > 0.05) { ev.cancelable && ev.preventDefault(); show(T.d, T.p); } }, { passive: false });
+  document.addEventListener("touchend", () => { if (!T) return; const ok = T.p >= 1 && canNav(T.d), d = T.d; T = null; hide(); if (ok) doNav(d); }, { passive: true });
   if (typeof CHG !== "undefined") CHG.uimCfg = el => { const o = Object.assign(uimCfg(), { [el.dataset.k]: el.value === "1" ? 1 : 0 }); if (typeof S !== "undefined" && S) S.uimCfg = o; try { localStorage.setItem("sc:uim", JSON.stringify(o)); } catch (e) { } if (typeof Store !== "undefined") Store.touch(); apply(); toast("Réglage enregistré"); render(); };
   const _p = typeof VIEWS !== "undefined" && VIEWS.params; if (typeof _p === "function") VIEWS.params = function () { const h = _p.apply(this, arguments); const c = uimCfg(); const sel = (k, l, hint) => `<label class="f">${l}<select class="in" data-ch="uimCfg" data-k="${k}"><option value="1" ${c[k] ? "selected" : ""}>Oui</option><option value="0" ${c[k] ? "" : "selected"}>Non</option></select>${hint ? `<small class="muted">${hint}</small>` : ""}</label>`;
-    const card = `<section class="panel" style="margin-bottom:14px"><div class="panel-h"><h2>🎨 Apparence moderne</h2></div><div class="panel-b"><div class="grid g2">${sel("on", "Présentation moderne dans tout le logiciel", "Chiffres alignés dans la police du logiciel, tableaux aérés, boutons et champs arrondis, focus visible.")}${sel("swipe", "Bloquer le retour arrière accidentel du navigateur", "Le balayage horizontal du pavé tactile ne quitte plus la page ; revenez avec ← ou Alt + ←.")}${sel("anim", "Apparition douce des pages")}</div></div></section>`;
+    const card = `<section class="panel" style="margin-bottom:14px"><div class="panel-h"><h2>🎨 Apparence moderne</h2></div><div class="panel-b"><div class="grid g2">${sel("on", "Présentation moderne dans tout le logiciel", "Chiffres alignés dans la police du logiciel, tableaux aérés, boutons et champs arrondis, focus visible.")}${sel("swipe", "Geste de retour moderne (balayage)", "Balayez à deux doigts vers la droite sur le pavé tactile (ou depuis le bord gauche sur tablette) : Speedix revient à la page précédente ; vers la gauche : page suivante. Aussi : ← ou Alt + ←.")}${sel("anim", "Apparition douce des pages")}</div></div></section>`;
     const i = h.indexOf('<div class="grid g2">'); return i < 0 ? h + card : h.slice(0, i) + card + h.slice(i); };
 })();
