@@ -1,0 +1,106 @@
+rules_version = '2';
+// ============================================================================
+// Speedix — règles de sécurité Cloud Firestore
+// À coller dans Firebase › Firestore Database › Règles, puis « Publier ».
+// Remplacez l'adresse ci-dessous si votre compte éditeur change.
+// ============================================================================
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function editorEmail() { return 'julienchrist@myyahoo.com'; }
+
+    function signed() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function email() { return request.auth.token.email.lower(); }
+    function D(p) { return /databases/$(db)/documents/d/$(p.replace('/', '|')); }
+    function editor() { return signed() && exists(/databases/$(db)/documents/editors/$(me())); }
+
+    // ---- comptes éditeur : créés une seule fois par l'adresse éditeur vérifiée ----
+    match /editors/{u} {
+      allow get: if signed() && u == me();
+      allow create: if signed() && u == me() && request.auth.token.email_verified == true
+                    && email() == editorEmail()
+                    && request.resource.data.keys().hasOnly(['email', 'at']);
+      allow list, update, delete: if false;
+    }
+
+    // ---- invitation utilisée par un client : prouve qu'il connaît son code d'accès ----
+    function invite() { return get(D('invites/' + email())).data; }
+    match /claims/{u} {
+      allow get: if signed() && (u == me() || editor());
+      allow list: if editor();
+      allow create: if signed() && u == me()
+                    && request.resource.data.keys().hasOnly(['em', 'code', 'at'])
+                    && request.resource.data.em == email()
+                    && exists(D('invites/' + email()))
+                    && invite().code != '' && invite().code == request.resource.data.code
+                    && invite().st != 'suspendu'
+                    && (invite().iuid == '' || invite().iuid == me());
+      allow update, delete: if editor();
+    }
+    function claimed() {
+      return signed() && exists(/databases/$(db)/documents/claims/$(me()))
+          && exists(D('invites/' + email()))
+          && get(/databases/$(db)/documents/claims/$(me())).data.code == invite().code;
+    }
+
+    // ---- documents du logiciel (un document par chemin) ----
+    function ownerOf(p) { return p.matches('data/users/[^/]+(/.*)?') ? p.split('/')[2] : ''; }
+    function dsOf(p) { return p.matches('data/users/[^/]+/d_[^/]+(/.*)?') ? p.split('/')[3].replace('^d_', '') : ''; }
+    function base(p) { return p.replace('/#[0-9]+$', ''); }
+    function paOwner(siren) {
+      return editor() || (signed() && exists(D('public/pa_annuaire/' + siren))
+          && me() in get(D('public/pa_annuaire/' + siren)).data.own);
+    }
+    function mailOwner(tok) {
+      return editor() || (signed() && exists(D('mail/reg/' + tok))
+          && me() in get(D('mail/reg/' + tok)).data.own);
+    }
+    function canRead(x) {
+      return x.p.matches('public/.*') || x.par.matches('public(/.*)?')
+        || editor()
+        || (signed() && (
+             x.p == 'app/config'
+          || base(x.p) == 'access/' + me() || base(x.p) == 'registry/' + me() || base(x.p) == 'idees/' + me()
+          || x.ow == me()
+          || (x.par.matches('pa/box/[0-9]{9}(/.*)?') && paOwner(x.par.split('/')[2]))
+          || (x.par.matches('mail/(reg|box)/[^/]+(/.*)?') && mailOwner(x.par.split('/')[2]))
+          || (x.p.matches('mail/reg/[^/]+') && mailOwner(x.p.split('/')[2]))
+          || (base(x.p) == 'invites/' + email() && claimed())
+          || (x.ow != '' && claimed() && (
+                (invite().old != '' && x.ow == invite().old)
+             || (x.ow == invite().ed && x.ds != '' && x.ds in invite().dl)))
+        ));
+    }
+    function wellFormed(id, x) {
+      return id == x.p.replace('/', '|')
+          && x.par == x.p.replace('/[^/]*$', '')
+          && x.ow == ownerOf(x.p) && x.ds == dsOf(x.p);
+    }
+    function canWrite(x) {
+      return editor()
+        || (signed() && (
+             (x.ow == me() && x.ow != '')
+          || base(x.p) == 'registry/' + me() || base(x.p) == 'idees/' + me()
+          || (x.p == 'access/' + me() && claimed() && x.j == invite().aj)
+          || (x.p.matches('mail/reg/[a-z0-9]{10,40}') && me() in x.own)
+        ));
+    }
+    match /d/{id} {
+      allow read: if canRead(resource.data);
+      allow create: if wellFormed(id, request.resource.data) && (
+           canWrite(request.resource.data)
+        || (signed() && request.resource.data.p.matches('public/pa_annuaire/[0-9]{9}') && me() in request.resource.data.own)
+        || (request.resource.data.p.matches('pa/box/[0-9]{9}/[A-Za-z0-9_-]{6,80}(/#[0-9]+)?')
+            && exists(D('public/pa_annuaire/' + request.resource.data.p.split('/')[2]))));
+      allow update: if wellFormed(id, request.resource.data) && (
+           canWrite(request.resource.data)
+        || (resource.data.p.matches('public/pa_annuaire/[0-9]{9}') && paOwner(resource.data.p.split('/')[2]) && me() in request.resource.data.own)
+        || (resource.data.p.matches('mail/reg/[a-z0-9]{10,40}') && mailOwner(resource.data.p.split('/')[2]) && me() in request.resource.data.own));
+      allow delete: if canWrite(resource.data)
+        || (resource.data.p.matches('public/pa_annuaire/[0-9]{9}') && paOwner(resource.data.p.split('/')[2]))
+        || (resource.data.p.matches('pa/box/[0-9]{9}/.*') && paOwner(resource.data.p.split('/')[2]))
+        || (resource.data.p.matches('mail/(reg|box)/.*') && mailOwner(resource.data.p.split('/')[2]));
+    }
+  }
+}

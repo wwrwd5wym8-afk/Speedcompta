@@ -9,7 +9,7 @@
   window.SC_CLOUD_ON = true; document.documentElement.classList.add("sc-cloud");
 
   /* ---------------- authentification (Supabase Auth, API REST) ---------------- */
-  const Auth = {
+  const Auth = window.SC_FBK ? SC_FBK.Auth : {
     s: (() => { try { return JSON.parse(localStorage.getItem(LS) || "null"); } catch (e) { return null; } })(),
     save(s) { this.s = s; try { if (s) localStorage.setItem(LS, JSON.stringify(s)); else localStorage.removeItem(LS); } catch (e) { } },
     async call(path, body, method = "POST", token) { /* délai maximal de 20 s et une nouvelle tentative automatique si le réseau a décroché */
@@ -49,7 +49,7 @@
     id: path.split("/").pop(), path, doc(id) { return docRef(path + "/" + id); },
     async get() { const out = []; let off = 0; for (;;) { const r = await rest("sc_docs?select=path,data&order=path&parent=eq." + enc(path) + "&limit=1000&offset=" + off) || []; out.push(...r); if (r.length < 1000) break; off += 1000; }
       const docs = out.map(x => snap(x.path, x)); return { docs, size: docs.length, empty: !docs.length }; } }; }
-  const DB = { doc: p => docRef(p), collection: p => collRef(p) };
+  const DB = window.SC_FBK ? SC_FBK.DB : { doc: p => docRef(p), collection: p => collRef(p) };
   window.SC_DB = DB;
 
   /* ---------------- écran de connexion ---------------- */
@@ -71,6 +71,7 @@
     if (navigator.onLine === false) return "Vous êtes hors ligne : vérifiez le Wi-Fi ou le câble réseau, puis réessayez.";
     let net = false; try { const r = await tf(location.href.split("?")[0].replace(/[^/]*$/, "") + "version.txt?t=" + Date.now()); net = !!r; } catch (e) { }
     if (!net) return "Connexion impossible : votre accès à internet ne répond pas. Vérifiez le Wi-Fi, puis réessayez.";
+    if (window.SC_FBK) { try { const st = await SC_FBK.ping(); return st < 500 ? "Le serveur répond de nouveau : cliquez sur « Continuer » pour vous connecter." : "Le serveur de données Speedix (Firebase) est momentanément indisponible (code " + st + ") : réessayez dans une minute."; } catch (e) { return "Votre internet fonctionne, mais le serveur de données Speedix (Firebase) ne répond pas : désactivez le bloqueur de publicités, le VPN ou le pare-feu qui bloquerait « googleapis.com », puis réessayez."; } }
     try { const r = await tf(URL0 + "/auth/v1/health", { headers: { apikey: KEY } }); if (r.ok) return "Le serveur répond de nouveau : cliquez sur « Continuer » pour vous connecter.";
       return "Votre internet fonctionne, mais le serveur de données Speedix est indisponible (code " + r.status + "). La base est probablement en pause ou en maintenance : éditeur, ouvrez supabase.com › votre projet › « Restore project », puis réessayez dans 2 minutes."; }
     catch (e) { return "Votre internet fonctionne, mais le serveur de données Speedix ne répond pas. Cause la plus fréquente : la base Supabase s'est mise en pause après 7 jours sans activité (offre gratuite) — éditeur : supabase.com › votre projet › « Restore project », puis réessayez dans 2 minutes. Sinon, désactivez le bloqueur de publicités, le VPN ou le pare-feu qui bloquerait « supabase.co »."; } }
@@ -93,7 +94,7 @@
   /* après le mot de passe : double authentification si activée, sinon entrée dans le logiciel */
   async function lxAfter() {
     const pol = await lxPolicy(); const F = await lxFactors();
-    if (F.length && !lxTrusted()) { let pref = ""; try { pref = localStorage.getItem("sc:mfaPref") || ""; } catch (e) { } const f = F.find(x => x.factor_type === pref) || F.find(x => x.factor_type === "phone") || F[0]; LX.factor = f.id; LX.ftype = f.factor_type; LX.fphone = f.phone || ""; LX.alt = F.length > 1; LX.chal = null; Auth.s.mfa = "mfa"; Auth.save(Auth.s); return screen("mfa"); }
+    if (F.length && !(lxTrusted() && !(Auth.s && Auth.s.pend))) { let pref = ""; try { pref = localStorage.getItem("sc:mfaPref") || ""; } catch (e) { } const f = F.find(x => x.factor_type === pref) || F.find(x => x.factor_type === "phone") || F[0]; LX.factor = f.id; LX.ftype = f.factor_type; LX.fphone = f.phone || ""; LX.alt = F.length > 1; LX.chal = null; Auth.s.mfa = "mfa"; Auth.save(Auth.s); return screen("mfa"); }
     if (!F.length && pol.mfa === "1") { Auth.s.mfa = "enroll"; Auth.save(Auth.s); return screen("enroll"); }
     if (Auth.s) { delete Auth.s.mfa; Auth.save(Auth.s); } screen._done();
   }
