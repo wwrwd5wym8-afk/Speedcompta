@@ -123,7 +123,7 @@
     ["🧾", "ECF et Conseil commercial", "Examen de conformité fiscale avec modèles, et plan d'actions commercial avec projections."],
     ["🔠", "Taille d'affichage", "Agrandissez ou réduisez l'écran (Ctrl + / Ctrl −), le réglage est mémorisé."]];
   function news() { LSS("sc:newsSeen", NEWS_V); const p = document.querySelector(".nw-pill"); if (p) p.remove();
-    sheet("✨ Quoi de neuf dans SpeedCompta", NEWS.map(([i, t, d]) => `<div class="nw-it"><i>${i}</i><div><b>${esc(t)}</b><span>${esc(d)}</span></div></div>`).join("")); }
+    sheet("✨ Quoi de neuf dans Speedix", NEWS.map(([i, t, d]) => `<div class="nw-it"><i>${i}</i><div><b>${esc(t)}</b><span>${esc(d)}</span></div></div>`).join("")); }
   window.SC_NEWS = news; window.SC_KEYS = keys;
 
   /* ---------- taille d'affichage ---------- */
@@ -178,7 +178,7 @@
   /* pastille « Nouveautés » après une mise à jour (pas à la toute première utilisation) */
   (function w() { if (!window.__SC_READY) return setTimeout(w, 700); const seen = LSG("sc:newsSeen", null);
     if (seen === null) { LSS("sc:newsSeen", NEWS_V); return; } if (seen >= NEWS_V) return;
-    setTimeout(() => { if (document.querySelector(".nw-pill")) return; const b = document.createElement("button"); b.className = "nw-pill"; b.innerHTML = `✨ <span><b>Nouveautés</b> dans SpeedCompta</span><span class="x" data-x>✕</span>`; document.body.appendChild(b);
+    setTimeout(() => { if (document.querySelector(".nw-pill")) return; const b = document.createElement("button"); b.className = "nw-pill"; b.innerHTML = `✨ <span><b>Nouveautés</b> dans Speedix</span><span class="x" data-x>✕</span>`; document.body.appendChild(b);
       b.onclick = e => { if (e.target.closest("[data-x]")) { LSS("sc:newsSeen", NEWS_V); b.remove(); return; } news(); }; }, 1800); })();
 
   /* menu du compte : entrées recherche, nouveautés, raccourcis, taille */

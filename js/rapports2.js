@@ -1,7 +1,7 @@
 /* ============================================================
    Rapports › Comptes annuels :
    - écarts N / N-1 (valeur et %) dans le bilan, le compte de résultat et les SIG (écran et PDF)
-   - option « masquer SpeedCompta » dans tous les exports PDF, Excel et Word
+   - option « masquer Speedix » dans tous les exports PDF, Excel et Word
    - annexe modifiable (textes, sections masquées, notes ajoutées), reprise dans le PDF et le Word
    ============================================================ */
 const rpEc = (n, p) => { const d = n - p; const pc = p ? d / Math.abs(p) * 100 : null; const cls = d > 0 ? "rp-up" : d < 0 ? "rp-dn" : ""; return `<td class="r mono rp-ec ${cls}">${d ? (d > 0 ? "+" : "") + eur(d) : "—"}</td><td class="r mono rp-ec ${cls}">${pc == null || !isFinite(pc) ? (d ? "n.s." : "—") : (pc > 0 ? "+" : "") + pc.toFixed(1).replace(".", ",") + " %"}</td>`; };
@@ -70,7 +70,7 @@ function rpAnnDocx(ex) { const st = rpAnnSt(ex); const M = rpAnnModel(ex); const
   for (const x of M) { if (x.sec >= 0 && st.hide[x.sec]) continue; if (x.m === "h2") { n++; blocks.push({ t: "h", text: n + ". " + String(x.a[0]).replace(/^\d+\.\s*/, "") }); } else if (x.m === "para") blocks.push({ t: "p", text: st.p[x.k] != null ? st.p[x.k] : x.a[0] }); else if (x.m === "table") { const [cols, rows, head] = x.a; const R = rows.map(r => Array.isArray(r) ? { cells: r } : r); blocks.push({ t: "table", head: head || R[0].cells.map(() => ""), rows: R }); } }
   st.custom.forEach(c => { if (!c.titre && !c.texte) return; n++; blocks.push({ t: "h", text: n + ". " + (c.titre || "Note complémentaire") }); blocks.push({ t: "p", text: c.texte || "" }); }); return finDOCX("Annexe · " + S.nom, blocks); }
 
-/* ---------------- masquer « SpeedCompta » dans les exports ---------------- */
+/* ---------------- masquer « Speedix » dans les exports ---------------- */
 const rpCfg = () => (S && (S.exportCfg ||= { noBrand: false, mention: "" })) || { noBrand: false };
 const rpBrandNames = () => [...new Set(["SpeedCompta", (typeof CONFIG !== "undefined" && CONFIG.branding && CONFIG.branding.nom) || ""].filter(x => x && x.length > 2))];
 function rpDebrand(s) { if (typeof s !== "string" || !S || !rpCfg().noBrand) return s; const rep = (rpCfg().mention || "").trim(); let t = s;
@@ -78,7 +78,7 @@ function rpDebrand(s) { if (typeof s !== "string" || !S || !rpCfg().noBrand) ret
   return t.replace(/\s{2,}/g, " ").replace(/\s+([.,;:])/g, "$1"); }
 (function () {
   const _t = MiniPDF.prototype.text; MiniPDF.prototype.text = function (x, y, s, o) { return _t.call(this, x, y, rpDebrand(String(s ?? "")), o); };
-  const _o = MiniPDF.prototype.output; MiniPDF.prototype.output = function () { const b = _o.apply(this, arguments); if (!S || !rpCfg().noBrand || !(b instanceof Uint8Array)) return b; const n = Math.min(b.length, 1200); const tail = latin1(b.subarray(b.length - n)); const i = tail.lastIndexOf("trailer"); if (i < 0) return b; const fixed = tail.slice(0, i) + tail.slice(i).replace(/\/Producer \([^)]*\)/, "/Producer ()").replace(/SpeedCompta/g, (rpCfg().mention || "").replace(/[()\\]/g, "") || "Document"); const out = new Uint8Array(b.length - n + fixed.length); out.set(b.subarray(0, b.length - n)); for (let k = 0; k < fixed.length; k++) out[b.length - n + k] = fixed.charCodeAt(k) & 255; return out; };
+  const _o = MiniPDF.prototype.output; MiniPDF.prototype.output = function () { const b = _o.apply(this, arguments); if (!S || !rpCfg().noBrand || !(b instanceof Uint8Array)) return b; const n = Math.min(b.length, 1200); const tail = latin1(b.subarray(b.length - n)); const i = tail.lastIndexOf("trailer"); if (i < 0) return b; const fixed = tail.slice(0, i) + tail.slice(i).replace(/\/Producer \([^)]*\)/, "/Producer ()").replace(/Speedix/g, (rpCfg().mention || "").replace(/[()\\]/g, "") || "Document"); const out = new Uint8Array(b.length - n + fixed.length); out.set(b.subarray(0, b.length - n)); for (let k = 0; k < fixed.length; k++) out[b.length - n + k] = fixed.charCodeAt(k) & 255; return out; };
   const _z = zipStore; zipStore = function (files) { if (S && rpCfg().noBrand) files = files.map(f => /\.(xml|rels)$/i.test(f.name) ? { name: f.name, data: new TextEncoder().encode(rpDebrand(utf8(f.data))) } : f); return _z.call(this, files); };
   const _x = buildXLSX; buildXLSX = function (sheets) { if (S && rpCfg().noBrand) sheets = sheets.map(sh => Object.assign({}, sh, { name: rpDebrand(sh.name || ""), rows: (sh.rows || []).map(r => Object.assign({}, r, { cells: (r.cells || []).map(c => typeof c === "string" ? rpDebrand(c) : c && typeof c === "object" && typeof c.v === "string" ? Object.assign({}, c, { v: rpDebrand(c.v) }) : c) })) })); return _x.call(this, sheets); };
   if (typeof brandParts === "function") { const _bp = brandParts; brandParts = function () { if (S && rpCfg().noBrand) { const m = (rpCfg().mention || "").trim(); return [m, ""]; } return _bp.apply(this, arguments); }; if (typeof brandHTML === "function") brandHTML = function () { const [a, b] = _bp(); return esc(a) + (b ? `<i>${esc(b)}</i>` : ""); }; }

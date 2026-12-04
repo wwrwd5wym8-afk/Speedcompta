@@ -1,5 +1,5 @@
 /* ============================================================
-   SpeedCompta en ligne : invitations des clients (accès selon l'offre + société préparée),
+   Speedix en ligne : invitations des clients (accès selon l'offre + société préparée),
    ouverture des sociétés clientes par l'éditeur, déconnexion.
    ============================================================ */
 if (window.SC_CLOUD_ON) (function () {

@@ -245,7 +245,7 @@ const ACT = {
   saveJournal: () => { const d = UI.modal.d; d.code = d.code.toUpperCase(); if (journalBy(d.code)) { toast("Ce code journal existe déjà."); return; } const j = { code: d.code, lib: d.lib, type: d.type }; if (d.type === "BQ") j.compte = "512100"; if (d.type === "CAI") j.compte = "530000"; S.journaux.push(j); Store.touch(); closeModal(); },
   newEx: () => { const l = S.exercices.slice().sort((a, b) => b.fin.localeCompare(a.fin))[0]; const deb = addDays(l.fin, 1); openModal({ type: "newEx", d: { debut: deb, fin: addDays(addMonths(deb, 12), -1) } }); },
   saveEx: () => { const d = UI.modal.d; if (S.exercices.some(x => !(d.fin < x.debut || d.debut > x.fin))) { toast("Cet exercice chevauche un exercice existant."); return; } let id = "EX" + d.fin.slice(0, 4); if (S.exercices.some(x => x.id === id)) id += "b"; S.exercices.push({ id, debut: d.debut, fin: d.fin, cloture: false }); S.exercices.sort((a, b) => a.debut.localeCompare(b.debut)); Store.touch(); closeModal(); },
-  backup: () => offerFile("Speedcompta_" + (S.siren || S.nom.replace(/\W+/g, "")) + "_" + todayISO().replace(/-/g, "") + ".json", JSON.stringify({ app: "Speedcompta", version: 2, exporte: new Date().toISOString(), dossier: S, ecritures: E, ventes: XS.sid === S.id ? XS.ventes || [] : [], recues: XS.sid === S.id ? (XS.inbox || []).map(x => ({ ...x, text: "" })) : [] }, null, 1))
+  backup: () => offerFile("Speedix_" + (S.siren || S.nom.replace(/\W+/g, "")) + "_" + todayISO().replace(/-/g, "") + ".json", JSON.stringify({ app: "Speedix", version: 2, exporte: new Date().toISOString(), dossier: S, ecritures: E, ventes: XS.sid === S.id ? XS.ventes || [] : [], recues: XS.sid === S.id ? (XS.inbox || []).map(x => ({ ...x, text: "" })) : [] }, null, 1))
 };
 function importReleveText(text) {
   const rows = parseCSVReleve(text); if (!rows.length) { toast("Aucune ligne reconnue : vérifiez le format (date ; libellé ; montant)."); return; }
@@ -354,7 +354,7 @@ function fatal(e) { console.error(e); logErr("démarrage", e); const msg = (e &&
 window.addEventListener("error", ev => { logErr("erreur", ev.error || ev.message); if (!S) fatal(ev.error || ev.message); });
 window.addEventListener("unhandledrejection", ev => logErr("promesse", ev.reason));
 async function boot() {
-  $("#app").innerHTML = `<div style="padding:40px;font-family:var(--f-display);font-weight:800;font-size:22px">${(() => { try { return (JSON.parse(localStorage.getItem("sc:brandCache") || "{}").nom) || "Speedix"; } catch (e) { return "Speedix"; } })()}<div class="muted" style="font-family:var(--f-body);font-weight:400;font-size:14px;margin-top:6px" id="bootStep">Connexion…</div></div>`;
+  $("#app").innerHTML = window.SC_BOOT ? SC_BOOT("Connexion…") : `<div style="padding:40px;font-weight:800;font-size:22px">Speedix<div id="bootStep">Connexion…</div></div>`;
   try {
     await (Store.gate ? Store.gate() : withTO(Store.init(), 12000, null));
     bootMsg("Chargement de la configuration…"); await withTO(ADM.load(), 8000, null); if (!CONFIG) CONFIG = DEFAULT_CONFIG(); applyConfig();

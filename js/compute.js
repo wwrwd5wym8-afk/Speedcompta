@@ -1,5 +1,5 @@
 /* ============================================================
-   Speedcompta — écritures, validation, lettrage, états, fiscalité
+   Speedix — écritures, validation, lettrage, états, fiscalité
    ============================================================ */
 PCG["462000"] = "Créances sur cessions d'immobilisations";
 

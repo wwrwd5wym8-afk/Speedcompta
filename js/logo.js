@@ -1,5 +1,5 @@
 /* ============================================================
-   Logo du logiciel : logo SpeedCompta (compteur) ou logo importé,
+   Logo du logiciel : logo Speedix (compteur) ou logo importé,
    affiché dans le menu, l'écran d'ouverture, l'icône et les états PDF / Excel.
    Couleurs des états et exports reprises du logo. Réglages dans Paramètres.
    ============================================================ */
@@ -66,7 +66,7 @@ function scPdfBrand(p, x, base, size, c1, c2, dark) {
 
 /* ---------- Mémoire locale pour l'écran d'ouverture (lu avant le chargement de la configuration) ---------- */
 function scBrandCache() { const b = scBr(); const L = scLogo();
-  const c = { img: L.img, wide: L.wide, nom: b.nom || "Speedix", slogan: b.slogan || "", bg: L.custom ? (scHex(b.etatFonce) || SCLOGO.TEAL) : SCLOGO.TEAL, acc: L.custom ? (scHex(b.etatAccent) || SCLOGO.GOLD) : SCLOGO.GOLD };
+  const c = { img: L.img, wide: L.wide, nom: (window.scBrandFix || (x => x))(b.nom), slogan: b.slogan || "", bg: L.custom ? (scHex(b.etatFonce) || SCLOGO.TEAL) : SCLOGO.TEAL, acc: L.custom ? (scHex(b.etatAccent) || SCLOGO.GOLD) : SCLOGO.GOLD };
   SCLOGO.cache = c; try { localStorage.setItem("sc:brandCache", JSON.stringify(c)); } catch (e) { } }
 const _applyCfgLogo = applyConfig;
 applyConfig = function () { const r = _applyCfgLogo.apply(this, arguments); try { scPdfPalette(); scBrandCache(); if (typeof scSetFavicon === "function") scSetFavicon(); } catch (e) { console.warn(e); } return r; };
@@ -101,12 +101,12 @@ function scLogoCard() {
     <div class="rw" style="background:${PC.bigBg};color:${n};font-weight:700"><span>Résultat d'exploitation</span><span>42 870,00</span></div>
     <div class="lbl">Aperçu des couleurs des états et exports</div></div>`;
   const ctl = adm ? `<div class="stack" style="gap:10px">
-      <div><div class="small muted" style="margin-bottom:6px">Logo affiché</div><div class="seg"><button class="${L.custom ? "" : "on"}" data-act="scLogoUse" data-v="">Logo SpeedCompta</button><button class="${L.custom ? "on" : ""}" data-act="scLogoUse" data-v="perso" ${has ? "" : "disabled title=\"Importez d'abord un logo\""}>Mon logo</button></div></div>
+      <div><div class="small muted" style="margin-bottom:6px">Logo affiché</div><div class="seg"><button class="${L.custom ? "" : "on"}" data-act="scLogoUse" data-v="">Logo Speedix</button><button class="${L.custom ? "on" : ""}" data-act="scLogoUse" data-v="perso" ${has ? "" : "disabled title=\"Importez d'abord un logo\""}>Mon logo</button></div></div>
       <div class="row" style="gap:8px;flex-wrap:wrap"><label class="btn pri">${has ? "Remplacer mon logo…" : "Importer un logo…"}<input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" data-ch="scLogoFile" hidden></label>${has ? `<button class="btn ghost" data-act="scLogoDel">Supprimer mon logo</button>` : ""}</div>
       <p class="small muted" style="margin:0">PNG ou SVG à fond transparent conseillé (5 Mo max). Le logo s'affiche dans le menu, l'écran d'ouverture, l'icône du logiciel et l'en-tête des états PDF, pour tous les utilisateurs. Un logo large (plus de 1,8 fois plus large que haut) remplace aussi le nom.</p>
       <h3>Couleurs des états et exports</h3>
       <div class="sc-lg-cols"><label class="f">Couleur principale<input class="in" type="color" value="${esc(scHex(b.etatFonce) || SCLOGO.TEAL)}" data-ch="scEtatCol" data-f="etatFonce"></label><label class="f">Couleur d'accent<input class="in" type="color" value="${esc(scHex(b.etatAccent) || SCLOGO.GOLD)}" data-ch="scEtatCol" data-f="etatAccent"></label></div>
-      ${scHex(b.etatFonce) || scHex(b.etatAccent) ? `<button class="btn sm ghost" style="align-self:flex-start" data-act="scEtatReset">Reprendre les couleurs du logo SpeedCompta</button>` : ""}
+      ${scHex(b.etatFonce) || scHex(b.etatAccent) ? `<button class="btn sm ghost" style="align-self:flex-start" data-act="scEtatReset">Reprendre les couleurs du logo Speedix</button>` : ""}
     </div>` : `<p class="small muted" style="margin:0">Le logo et les couleurs des états sont définis par l'éditeur du logiciel.</p>`;
   return `<section class="card sc-logo-card" style="margin-bottom:16px"><div class="card-h"><h2>${ico("check")} Logo et ouverture</h2>${adm ? `<span class="pill n">Pour tous les utilisateurs</span>` : ""}</div>
   <div class="card-b sc-lg"><div class="sc-lg-prev"><div class="sc-lg-box dk">${scBrandBlock(true, 34)}</div><div class="sc-lg-box lt">${scBrandBlock(false, 34)}</div>${pdf}</div>
@@ -121,9 +121,9 @@ if (typeof ADM_VIEWS !== "undefined" && ADM_VIEWS.marque) { const _admMarque = A
 
 const scFail = e => toast("Enregistrement impossible : " + ((e && (e.code || e.message)) || e));
 Object.assign(ABOACT, {
-  scLogoUse: async el => { if (!isAdmin()) return; const v = el.dataset.v || ""; if (v === "perso" && !scBr().logoImg) return; try { await scBrandSave({ logoUse: v || null }, v ? "Logo personnalisé" : "Logo SpeedCompta"); toast(v ? "Votre logo est appliqué ✓" : "Logo SpeedCompta rétabli ✓"); } catch (e) { scFail(e); } render(); },
-  scLogoDel: async () => { if (!isAdmin()) return; try { await scBrandSave({ logoImg: null, logoJpg: null, logoRatio: null, logoUse: null }, "Logo supprimé"); toast("Logo supprimé : retour au logo SpeedCompta."); } catch (e) { scFail(e); } render(); },
-  scEtatReset: async () => { if (!isAdmin()) return; try { await scBrandSave({ etatFonce: null, etatAccent: null }, "Couleurs des états"); toast("Couleurs du logo SpeedCompta rétablies ✓"); } catch (e) { scFail(e); } render(); },
+  scLogoUse: async el => { if (!isAdmin()) return; const v = el.dataset.v || ""; if (v === "perso" && !scBr().logoImg) return; try { await scBrandSave({ logoUse: v || null }, v ? "Logo personnalisé" : "Logo Speedix"); toast(v ? "Votre logo est appliqué ✓" : "Logo Speedix rétabli ✓"); } catch (e) { scFail(e); } render(); },
+  scLogoDel: async () => { if (!isAdmin()) return; try { await scBrandSave({ logoImg: null, logoJpg: null, logoRatio: null, logoUse: null }, "Logo supprimé"); toast("Logo supprimé : retour au logo Speedix."); } catch (e) { scFail(e); } render(); },
+  scEtatReset: async () => { if (!isAdmin()) return; try { await scBrandSave({ etatFonce: null, etatAccent: null }, "Couleurs des états"); toast("Couleurs du logo Speedix rétablies ✓"); } catch (e) { scFail(e); } render(); },
   scSplashPlay: () => { if (window.SC_SPLASH) window.SC_SPLASH({}); }
 });
 Object.assign(ABOCHG, {

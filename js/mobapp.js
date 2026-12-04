@@ -1,7 +1,7 @@
 /* ============================================================
    Accueil › Application mobile et ordinateur
-   Installation de SpeedCompta sur l'écran d'accueil (iPhone, Android) et sur l'ordinateur,
-   kit d'application avec l'icône SpeedCompta à déposer sur votre nom de domaine.
+   Installation de Speedix sur l'écran d'accueil (iPhone, Android) et sur l'ordinateur,
+   kit d'application avec l'icône Speedix à déposer sur votre nom de domaine.
    L'application ouvre toujours la version en ligne : les modifications publiées sont visibles à l'ouverture suivante.
    ============================================================ */
 const MOB_DEF_URL = "https://claude.ai/artifact/ANKbBV6iJDKWa4GXA8EqMb";
@@ -10,7 +10,7 @@ const MOB_SITE = "https://wwrwd5wym8-afk.github.io/Speedcompta/";
 let mobLink = () => { try { const s = venteCfg().site || {}; return (s.lien || "").trim() || mobAppUrl(); } catch (e) { return mobAppUrl(); } };
 const mobStandalone = () => { try { return window.matchMedia("(display-mode: standalone)").matches || !!window.navigator.standalone; } catch (e) { return false; } };
 const mobOS = () => { const u = navigator.userAgent || ""; return /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? "ios" : /Android/.test(u) ? "android" : "desk"; };
-const mobNom = () => (CONFIG.branding && CONFIG.branding.nom) || "SpeedCompta";
+const mobNom = () => (CONFIG.branding && CONFIG.branding.nom) || "Speedix";
 
 /* icône carrée pleine (iOS arrondit lui-même les coins) ; pad > 0 : zone de sécurité Android */
 function mobIconSVG(pad) { const T = SCLOGO.TEAL, k = 0.7083 * (1 - pad), o = 48 - 48 * k; return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" fill="${T}"/><g transform="translate(${o.toFixed(2)} ${o.toFixed(2)}) scale(${k.toFixed(4)})">${SCLOGO.mark(SCLOGO.CREAM, SCLOGO.GOLD)}</g></svg>`; }
@@ -41,7 +41,7 @@ VIEWS.mobApp = () => { const os = mobOS(); const inst = mobStandalone(); const u
   const and = `<section class="card mob-c ${os === "android" ? "here" : ""}"><div class="card-h"><h3>🤖 Android</h3>${os === "android" ? '<span class="pill ok">Votre appareil</span>' : ""}</div><div class="card-b">
     ${step(1, "Ouvrez le lien dans Chrome", "")}${step(2, "Menu ⋮ en haut à droite", "")}${step(3, "« Installer l'application » ou « Ajouter à l'écran d'accueil »", "")}${step(4, "Confirmez", "L'icône apparaît dans vos applications.")}</div></section>`;
   const desk = `<section class="card mob-c ${os === "desk" ? "here" : ""}"><div class="card-h"><h3>💻 Ordinateur</h3>${os === "desk" ? '<span class="pill ok">Votre appareil</span>' : ""}</div><div class="card-b">
-    ${step("PC", "Chrome ou Edge : icône « Installer » dans la barre d'adresse", "Ou menu ⋮ › « Caster, enregistrer et partager » › « Installer la page en tant qu'application ». SpeedCompta s'ouvre dans sa propre fenêtre, avec une icône sur le bureau et dans la barre des tâches.")}${step("Mac", "Safari : menu Fichier › « Ajouter au Dock »", "Chrome sur Mac : même procédure que sur PC.")}</div></section>`;
+    ${step("PC", "Chrome ou Edge : icône « Installer » dans la barre d'adresse", "Ou menu ⋮ › « Caster, enregistrer et partager » › « Installer la page en tant qu'application ». Speedix s'ouvre dans sa propre fenêtre, avec une icône sur le bureau et dans la barre des tâches.")}${step("Mac", "Safari : menu Fichier › « Ajouter au Dock »", "Chrome sur Mac : même procédure que sur PC.")}</div></section>`;
   return `<div class="pg-h"><div><div class="eyebrow">Accueil</div><h1>Application mobile et ordinateur</h1><p class="lead">Installez ${n} sur l'écran d'accueil de votre iPhone, de votre téléphone Android ou sur votre ordinateur. L'application ouvre toujours la dernière version : chaque modification que vous demandez à Claude est visible à l'ouverture suivante, sans rien réinstaller.</p></div></div>
   <section class="card mob-hero"><img src="${ico}" alt="" width="84" height="84"><div style="flex:1;min-width:0"><b class="mob-nm">${n}</b><div class="small muted">${inst ? "✓ Vous utilisez actuellement l'application installée." : "Lien de l'application :"}</div>${inst ? "" : `<div class="mob-url mono">${esc(lien || url)}</div>`}</div><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-act="mobCopy">Copier le lien</button><a class="btn pri" href="${esc(lien || url)}" target="_blank" rel="noopener">Ouvrir dans le navigateur ↗</a></div></section>
   <div class="mob-g">${ios}${and}${desk}</div>
@@ -56,7 +56,7 @@ Object.assign(LICACT, {
     const [a180, i192, i512, m512, f32, big] = await Promise.all([mobPNG(180), mobPNG(192), mobPNG(512), mobPNG(512, 0.2), mobPNG(32), mobPNG(1024)]);
     const files = [{ name: "app/index.html", data: enc(mobIndex(mobAppUrl())) }, { name: "app/manifest.webmanifest", data: enc(mobManifest()) }, { name: "app/apple-touch-icon.png", data: a180 }, { name: "app/icon-192.png", data: i192 }, { name: "app/icon-512.png", data: i512 }, { name: "app/icon-maskable-512.png", data: m512 }, { name: "app/favicon-32.png", data: f32 }, { name: "speedcompta-icone.png", data: i512 }, { name: "speedcompta-icone-1024.png", data: big },
       { name: "LISEZMOI.txt", data: enc("Kit application " + mobNom() + "\n\n1. Déposez le dossier app/ sur votre site (ex. https://www.votredomaine.fr/app/).\n2. Déposez speedcompta-icone.png à la racine du site (aperçu des liens).\n3. Envoyez à vos clients l'adresse https://www.votredomaine.fr/app/ : ils l'ajoutent à leur écran d'accueil (iPhone : Safari > Partager > Sur l'écran d'accueil ; Android et ordinateur : Installer l'application).\n\nLe bouton de la page ouvre : " + mobAppUrl() + "\n") }];
-    deliverFile((mobNom().replace(/\W+/g, "") || "SpeedCompta") + "_application.zip", zipStore(files), "zip", null, { cat: "Site", lib: "Kit application" }); } catch (e) { toast("Kit indisponible dans cette vue : " + (e.message || e)); } }
+    deliverFile((mobNom().replace(/\W+/g, "") || "Speedix") + "_application.zip", zipStore(files), "zip", null, { cat: "Site", lib: "Kit application" }); } catch (e) { toast("Kit indisponible dans cette vue : " + (e.message || e)); } }
 });
 /* menu Accueil */
 (function () { const n = NAV2.find(x => x[0] === "accueil"); if (!n) return; if (!n[2].includes("mobApp")) n[2].push("mobApp"); if (Array.isArray(n[3]) && !n[3].some(s => s[0] === "mobApp")) n[3].push(["mobApp", "Application mobile"]); })();

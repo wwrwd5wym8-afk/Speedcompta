@@ -8,7 +8,7 @@ async function trExport(id) { if (!Store.db) throw new Error("Stockage en ligne 
   const docs = { "": plain(s.data()) }; for (const c of TR_SUB) { const q = await Store.db.doc(base).collection(c).get(); q.docs.forEach(d => { docs[c + "/" + d.id] = plain(d.data()); }); }
   const ent = ((INDEX && INDEX.dossiers) || []).find(d => d.id === id) || {};
   return { format: "speedcompta-societe", v: 1, exporte: new Date().toISOString(), id, nom: docs[""].nom || "Société", sum: ent.sum || null, docs }; }
-async function trImport(F) { if (!Store.db) throw new Error("Stockage en ligne indisponible."); if (!F || F.format !== "speedcompta-societe" || !F.docs || !F.docs[""]) throw new Error("Ce fichier n'est pas un export de société SpeedCompta.");
+async function trImport(F) { if (!Store.db) throw new Error("Stockage en ligne indisponible."); if (!F || F.format !== "speedcompta-societe" || !F.docs || !F.docs[""]) throw new Error("Ce fichier n'est pas un export de société Speedix.");
   INDEX.dossiers ||= []; let id = F.id || uid(); const same = INDEX.dossiers.find(d => d.id === id); let replace = false;
   if (same) replace = confirm("« " + (same.nom || F.nom) + " » existe déjà dans votre liste.\n\nOK : la remplacer par le fichier importé.\nAnnuler : l'importer comme une nouvelle société.");
   if (!replace && (same || (await Store.db.doc(Store.base() + "/d_" + id).get()).exists)) id = uid();
@@ -26,7 +26,7 @@ Object.assign(F2ACT, {
     if (ok) { closeModal(); toast("« " + name + " » enregistré dans vos téléchargements."); } else toast("Le téléchargement n'a pas abouti : réessayez."); },
   trImp: () => { if (window.SC_CLOUD_ON && !isAdmin()) { toast("L'import de société est réservé au cabinet."); return; } const i = document.createElement("input"); i.type = "file"; i.style.display = "none"; document.body.appendChild(i);
     i.onchange = async () => { const f = i.files && i.files[0]; i.remove(); if (!f) return; let F;
-      try { const txt = await f.text(); try { F = JSON.parse(txt); } catch (e) { throw new Error("le fichier « " + f.name + " » n'est pas un export de société SpeedCompta (fichier .speedcompta)."); }
+      try { const txt = await f.text(); try { F = JSON.parse(txt); } catch (e) { throw new Error("le fichier « " + f.name + " » n'est pas un export de société Speedix (fichier .speedcompta)."); }
         openModal({ type: "trWait", nom: F && F.nom || f.name }); render();
         if (Store.as) { try { await Store.flush(); } catch (e) { } Store.as = null; Store.asLabel = ""; INDEX = (await Store.getIndex()) || { dossiers: [] }; }
         if (Store.flush) await Store.flush(); const r = await trImport(F); const d = await Store.loadDossier(r.id); if (d && d.meta) setDossier(d.meta, d.ecr);
@@ -42,7 +42,7 @@ Object.assign(F2ACT, {
 
 const _rmTr = renderModal;
 renderModal = function () { const M = UI.modal; if (M && M.type === "trWait") return `<div class="modal-bg"><div class="modal" style="max-width:420px"><div class="modal-b" style="text-align:center;padding:28px"><div class="tr-spin"></div><p><b>Import de ${esc(M.nom || "la société")}…</b><br><span class="small muted">Écritures, factures et paramètres : quelques secondes.</span></p></div></div></div>`;
-  if (M && M.type === "trErr") return `<div class="modal-bg"><div class="modal" style="max-width:460px"><div class="modal-h"><h3>Import impossible</h3><button class="x" data-act="closeModal" aria-label="Fermer">×</button></div><div class="modal-b"><p>${esc(M.msg)}</p><p class="small muted">Vérifiez que vous avez choisi le fichier <b>.speedcompta</b> exporté depuis SpeedCompta, et que vous êtes connecté en tant que cabinet. Si le problème persiste, envoyez une capture de ce message.</p></div><div class="modal-f"><button class="btn pri" data-act="trImp">Choisir un autre fichier</button></div></div></div>`;
+  if (M && M.type === "trErr") return `<div class="modal-bg"><div class="modal" style="max-width:460px"><div class="modal-h"><h3>Import impossible</h3><button class="x" data-act="closeModal" aria-label="Fermer">×</button></div><div class="modal-b"><p>${esc(M.msg)}</p><p class="small muted">Vérifiez que vous avez choisi le fichier <b>.speedcompta</b> exporté depuis Speedix, et que vous êtes connecté en tant que cabinet. Si le problème persiste, envoyez une capture de ce message.</p></div><div class="modal-f"><button class="btn pri" data-act="trImp">Choisir un autre fichier</button></div></div></div>`;
   if (!M || M.type !== "trReady") return _rmTr.apply(this, arguments);
   return `<div class="modal-bg"><div class="modal" style="max-width:460px"><div class="modal-h"><h3>Export prêt</h3><button class="x" data-act="closeModal" aria-label="Fermer">×</button></div><div class="modal-b" style="text-align:center">
     <div style="font-size:40px">📦</div><p><b>${esc(M.nom)}</b><br><span class="small muted">${M.n} documents · ${Math.max(1, Math.round(M.size / 1024))} Ko</span></p>

@@ -27,7 +27,7 @@ function fdlPanel() {
 
 function fdlRemove(ids, meta) {
   const c = fdlCfg(); const set = new Set(ids); const del = E.filter(e => set.has(e.id));
-  if (c.bak === "1" && del.length) { try { deliverFile("Sauvegarde_FEC_supprime_" + (S.siren || S.nom.replace(/\W+/g, "")) + "_" + todayISO().replace(/-/g, "") + ".json", new TextEncoder().encode(JSON.stringify({ app: "Speedcompta", type: "fec-supprime", le: new Date().toISOString(), import: meta || null, ecritures: del }, null, 1)), "json", null, { cat: "Comptabilité", lib: "Sauvegarde avant suppression d'un FEC importé" }); } catch (e) { logErr("sauvegarde FEC", e); } }
+  if (c.bak === "1" && del.length) { try { deliverFile("Sauvegarde_FEC_supprime_" + (S.siren || S.nom.replace(/\W+/g, "")) + "_" + todayISO().replace(/-/g, "") + ".json", new TextEncoder().encode(JSON.stringify({ app: "Speedix", type: "fec-supprime", le: new Date().toISOString(), import: meta || null, ecritures: del }, null, 1)), "json", null, { cat: "Comptabilité", lib: "Sauvegarde avant suppression d'un FEC importé" }); } catch (e) { logErr("sauvegarde FEC", e); } }
   del.forEach(e => removeEcr(e.id));
   let cl = 0;
   if (c.clean === "1" && meta) {

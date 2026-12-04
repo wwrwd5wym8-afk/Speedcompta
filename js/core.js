@@ -1,6 +1,6 @@
 "use strict";
 /* ============================================================
-   Speedcompta — moteur comptable (partie double, montants en centimes)
+   Speedix — moteur comptable (partie double, montants en centimes)
    ============================================================ */
 const $ = (s, r = document) => r.querySelector(s);
 const plain = v => v == null ? v : JSON.parse(JSON.stringify(v)); // copie modifiable des données lues (elles arrivent en lecture seule)

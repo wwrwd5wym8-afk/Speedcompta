@@ -1,5 +1,5 @@
 /* ============================================================
-   Version autonome de SpeedCompta (hors Claude) : application installable,
+   Version autonome de Speedix (hors Claude) : application installable,
    données enregistrées sur l'appareil, mises à jour automatiques depuis le site.
    Ce fichier n'est chargé que dans la version autonome.
    ============================================================ */

@@ -59,7 +59,7 @@ let GDA_SKIP = false;
 Object.assign(F2ACT, {
   gdaAdd: () => gdaSetRules(gdaRules().map(r => Object.assign({}, r)).concat([{ id: "r" + uid(), l: "Nouveau type", kw: "", p: "Documents exportés", m: "ask" }])) || render(),
   gdaDel: el => { gdaSetRules(gdaRules().filter((r, i) => i !== +el.dataset.i)); render(); },
-  gdaReset: () => confirmBox("Règles d'origine", "Les règles d'enregistrement reviennent aux valeurs proposées par SpeedCompta.", "Rétablir", () => { gdaSetRules(null); render(); }),
+  gdaReset: () => confirmBox("Règles d'origine", "Les règles d'enregistrement reviennent aux valeurs proposées par Speedix.", "Rétablir", () => { gdaSetRules(null); render(); }),
   gdaTest: () => openModal({ type: "gdaTest", d: { n: "Comptes annuels 2026.pdf" } }),
   gdaTestGo: () => { const n = (UI.modal.d.n || "").trim(); const r = gdaMatch(n, {}); UI.modal.d.res = r.l + " → " + r.p.replace(/\//g, " › ") + (gdCfg().autoEx !== false ? " › " + (exCur().id || "").replace("EX", "") : "") + " (" + ({ ask: "demander", auto: "toujours", never: "jamais" }[r.m] || "demander") + ")"; render(); }
 });

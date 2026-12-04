@@ -25,7 +25,7 @@ VIEWS.idees = () => {
   const st = idState(); if (!st.mine && !st.load) { idRefresh(); }
   const mine = (st.mine && st.mine.items) || []; const all = idCanAll() && st.all ? st.all.flatMap(d => d.items.map(it => Object.assign({ _doc: d._id, _who: d.name || "Utilisateur" }, it))) : null;
   const tab = st.tab || (all ? "all" : "new");
-  let h = `<div class="pg-h"><div><div class="eyebrow">Accueil</div><h1>Propositions d'amélioration</h1><p class="lead">Une idée pour rendre SpeedCompta plus simple, plus rapide ou plus complet ? Proposez-la ici : chaque proposition est lue par l'équipe produit, et vous suivez sa prise en compte.</p></div>${all ? `<div class="row"><button class="btn" data-act="idXls">⇩ Excel</button></div>` : ""}</div>`;
+  let h = `<div class="pg-h"><div><div class="eyebrow">Accueil</div><h1>Propositions d'amélioration</h1><p class="lead">Une idée pour rendre Speedix plus simple, plus rapide ou plus complet ? Proposez-la ici : chaque proposition est lue par l'équipe produit, et vous suivez sa prise en compte.</p></div>${all ? `<div class="row"><button class="btn" data-act="idXls">⇩ Excel</button></div>` : ""}</div>`;
   h += `<div class="f2-sub">${[["new", "✎ Nouvelle proposition"], ["mine", "Mes propositions (" + mine.length + ")"]].concat(all ? [["all", "📥 Toutes les propositions (" + all.length + ")"]] : []).map(([k, l]) => `<button class="${tab === k ? "on" : ""}" data-act="idTab" data-t="${k}">${l}</button>`).join("")}</div>`;
   if (st.load && !st.mine) return h + `<section class="card"><div class="card-b muted">Chargement…</div></section>`;
   if (tab === "new") { const d = st.draft ||= { type: "amelio", mod: UI.lastModule || "Comptabilité", prio: "2", titre: "", desc: "" };

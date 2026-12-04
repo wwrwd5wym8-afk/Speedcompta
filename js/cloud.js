@@ -1,5 +1,5 @@
 /* ============================================================
-   SpeedCompta en ligne (version autonome) : comptes, base de données Supabase,
+   Speedix en ligne (version autonome) : comptes, base de données Supabase,
    invitations des clients avec leur société et les accès de leur offre.
    Chargé uniquement dans la version autonome, quand window.SC_CLOUD est configuré.
    ============================================================ */
@@ -12,7 +12,11 @@
   const Auth = {
     s: (() => { try { return JSON.parse(localStorage.getItem(LS) || "null"); } catch (e) { return null; } })(),
     save(s) { this.s = s; try { if (s) localStorage.setItem(LS, JSON.stringify(s)); else localStorage.removeItem(LS); } catch (e) { } },
-    async call(path, body, method = "POST", token) { const r = await fetch(URL0 + "/auth/v1/" + path, { method, headers: Object.assign({ apikey: KEY, "Content-Type": "application/json" }, token ? { Authorization: "Bearer " + token } : {}), body: body ? JSON.stringify(body) : undefined });
+    async call(path, body, method = "POST", token) { /* délai maximal de 20 s et une nouvelle tentative automatique si le réseau a décroché */
+      const once = async () => { const ac = typeof AbortController === "function" ? new AbortController() : null; const tm = ac ? setTimeout(() => ac.abort(), 20000) : 0;
+        try { return await fetch(URL0 + "/auth/v1/" + path, { method, signal: ac ? ac.signal : undefined, headers: Object.assign({ apikey: KEY, "Content-Type": "application/json" }, token ? { Authorization: "Bearer " + token } : {}), body: body ? JSON.stringify(body) : undefined }); }
+        catch (e) { throw new Error(e && e.name === "AbortError" ? "NetworkError: délai dépassé" : "NetworkError: " + ((e && e.message) || "Failed to fetch")); } finally { clearTimeout(tm); } };
+      let r; try { r = await once(); } catch (e) { await new Promise(ok => setTimeout(ok, 900)); r = await once(); }
       let j = {}; try { j = await r.json(); } catch (e) { } if (!r.ok) { const m = j.msg || j.error_description || j.message || j.error || ("Erreur " + r.status); const e = new Error(m); e.status = r.status; e.raw = j; throw e; } return j; },
     keep(j) { if (!j || !j.access_token) return null; const s = { at: j.access_token, rt: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000 - 60000, user: j.user ? { id: j.user.id, email: j.user.email } : (this.s && this.s.user) }; if (this.s && this.s.until) { s.until = this.s.until; s.slide = this.s.slide; } this.save(s); return s; },
     async login(email, password) { return this.keep(await this.call("token?grant_type=password", { email, password })); },
@@ -49,7 +53,7 @@
   window.SC_DB = DB;
 
   /* ---------------- écran de connexion ---------------- */
-  const nom = () => (typeof CONFIG !== "undefined" && CONFIG && CONFIG.branding && CONFIG.branding.nom) || (() => { try { return (JSON.parse(localStorage.getItem("sc:brandCache") || "{}").nom) || "Speedix"; } catch (e) { return "Speedix"; } })();
+  const nom = () => (window.scBrandFix || (x => x))((typeof CONFIG !== "undefined" && CONFIG && CONFIG.branding && CONFIG.branding.nom) || (() => { try { return (JSON.parse(localStorage.getItem("sc:brandCache") || "{}").nom) || "Speedix"; } catch (e) { return "Speedix"; } })());
   const ico = () => (window.SCLOGO ? SCLOGO.iconURL() : "");
   function errFr(e) { const m = String((e && e.message) || e || "");
     if (/SC_BAD_CODE/i.test(m)) return "E-mail ou code d'accès incorrect.";
@@ -62,6 +66,14 @@
     if (/rate limit|too many/i.test(m)) return "Trop de tentatives : réessayez dans quelques minutes.";
     if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Connexion impossible : vérifiez votre accès à internet.";
     return m || "Une erreur est survenue."; }
+  /* diagnostic quand la connexion échoue : internet coupé, ou serveur de données injoignable (base en pause, bloqueur…) */
+  async function lxDiag() { const tf = async (u, o) => { const ac = typeof AbortController === "function" ? new AbortController() : null; const t = ac ? setTimeout(() => ac.abort(), 9000) : 0; try { return await fetch(u, Object.assign({ cache: "no-store", signal: ac ? ac.signal : undefined }, o || {})); } finally { clearTimeout(t); } };
+    if (navigator.onLine === false) return "Vous êtes hors ligne : vérifiez le Wi-Fi ou le câble réseau, puis réessayez.";
+    let net = false; try { const r = await tf(location.href.split("?")[0].replace(/[^/]*$/, "") + "version.txt?t=" + Date.now()); net = !!r; } catch (e) { }
+    if (!net) return "Connexion impossible : votre accès à internet ne répond pas. Vérifiez le Wi-Fi, puis réessayez.";
+    try { const r = await tf(URL0 + "/auth/v1/health", { headers: { apikey: KEY } }); if (r.ok) return "Le serveur répond de nouveau : cliquez sur « Continuer » pour vous connecter.";
+      return "Votre internet fonctionne, mais le serveur de données Speedix est indisponible (code " + r.status + "). La base est probablement en pause ou en maintenance : éditeur, ouvrez supabase.com › votre projet › « Restore project », puis réessayez dans 2 minutes."; }
+    catch (e) { return "Votre internet fonctionne, mais le serveur de données Speedix ne répond pas. Cause la plus fréquente : la base Supabase s'est mise en pause après 7 jours sans activité (offre gratuite) — éditeur : supabase.com › votre projet › « Restore project », puis réessayez dans 2 minutes. Sinon, désactivez le bloqueur de publicités, le VPN ou le pare-feu qui bloquerait « supabase.co »."; } }
   /* ================= écran de connexion en étapes (e-mail › mot de passe › vérification) ================= */
   const LX = { email: "", keep: (() => { try { return localStorage.getItem("sc:keep30") === "1"; } catch (e) { return false; } })(), factor: null, enroll: null, tm: null, pol: null };
   const lxE = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -322,7 +334,8 @@
       if (mode === "signup") { const s = await Auth.signup(em, pw); if (s) { lxRecAdd(em); lxMeta(); return lxAfter(); } return screen("login", "Compte créé. Ouvrez l'e-mail de confirmation reçu, puis connectez-vous ici.", true); }
       if (mode === "recover") { await Auth.recover(em); return screen("login", "Si un compte existe pour cette adresse, un lien vient de vous être envoyé par e-mail.", true); }
       if (mode === "reset") { await Auth.setPassword(screen._rat, pw); history.replaceState(null, "", location.pathname); return screen("login", "Mot de passe modifié : connectez-vous.", true); }
-    } catch (e) { const m = errFr(e); screen(mode, /invalid.*(code|totp)|Invalid TOTP|expired/i.test(String(e && e.message)) ? "Code incorrect ou expiré : réessayez avec le code affiché." : m); }
+    } catch (e) { const m = errFr(e); if (/Failed to fetch|NetworkError|Load failed/i.test(String(e && e.message))) { screen(mode, "Vérification de la connexion…"); const d = await lxDiag(); return screen(mode, d); }
+      screen(mode, /invalid.*(code|totp)|Invalid TOTP|expired/i.test(String(e && e.message)) ? "Code incorrect ou expiré : réessayez avec le code affiché." : m); }
   }
 
   /* offres et tarifs, affichés sous la connexion (vitrine publique publiée par l'éditeur) */
@@ -388,7 +401,7 @@
     const d = document.createElement("div"); d.id = "scIntro"; d.setAttribute("role", "status");
     const h = new Date().getHours(); const salut = h >= 18 || h < 5 ? "Bonsoir" : "Bonjour";
     d.innerHTML = `<div class="sc-in"><div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path class="arc" d="M72 24 A34 34 0 1 0 72 72" fill="none" stroke="#FBF8F2" stroke-width="11" stroke-linecap="round"/><line class="ndl" x1="48" y1="48" x2="71" y2="35" stroke="#F5B700" stroke-width="7" stroke-linecap="round"/><circle cx="48" cy="48" r="7" fill="#FBF8F2"/></svg></div>
-      <h1>${salut}, bienvenue sur <i>Speed</i><b>Compta</b></h1><p>Votre comptabilité en ligne · Simple, rapide, efficace</p><div class="dots"><span></span><span></span><span></span></div></div>`;
+      <h1>${salut}, bienvenue sur ${(() => { const n = lxE(nom()); const m = n.match(/^([A-ZÀ-Ü]?[a-zà-ÿ]+)([a-zà-ÿ]{2}|[A-ZÀ-Ü].*)$/); return m && n === "Speedix" ? "<i>Speed</i><b>ix</b>" : m ? "<i>" + m[1] + "</i><b>" + m[2] + "</b>" : "<b>" + n + "</b>"; })()}</h1><p>Votre comptabilité en ligne · Simple, rapide, efficace</p><div class="dots"><span></span><span></span><span></span></div></div>`;
     document.body.appendChild(d); const end = () => { d.classList.add("out"); setTimeout(() => { d.remove(); res(); }, 600); };
     const t = setTimeout(end, 2600); d.addEventListener("click", () => { clearTimeout(t); end(); }); }); }
   window.SC_INTRO = intro;
@@ -406,7 +419,7 @@
     Store.user = { id: async () => u.id, isOwner: async () => { if (ed === null) { try { ed = !!(await rest("rpc/sc_is_editor", { method: "POST", body: "{}" })); } catch (e) { ed = false; } } return ed; },
       me: async () => ({ id: u.id, name: (u.email || "").split("@")[0], email: u.email }), profiles: async () => ({}) };
     UI.userEmail = u.email;
-    const app = document.getElementById("app"); if (app) app.innerHTML = `<div style="padding:40px;font-weight:800;font-size:22px">${(() => { try { return (JSON.parse(localStorage.getItem("sc:brandCache") || "{}").nom) || "Speedix"; } catch (e) { return "Speedix"; } })()}<div class="muted" style="font-weight:400;font-size:14px;margin-top:6px" id="bootStep">Ouverture de votre espace…</div></div>`;
+    const app = document.getElementById("app"); if (app) app.innerHTML = window.SC_BOOT ? SC_BOOT("Ouverture de votre espace…") : `<div style="padding:40px;font-weight:800;font-size:22px">Speedix<div id="bootStep">Ouverture de votre espace…</div></div>`;
   };
   /* compte sans invitation valide : en attente plutôt qu'accès libre */
   const _la = loadAccess;

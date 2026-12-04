@@ -1,5 +1,5 @@
 /* ============================================================
-   SpeedCompta en ligne (version autonome) : connexion des clients par e-mail + code d'accès,
+   Speedix en ligne (version autonome) : connexion des clients par e-mail + code d'accès,
    le client ne crée pas de société (c'est le cabinet qui la prépare), sociétés visibles
    dans la liste des accès, récupération des sociétés placées par l'ancien système d'espaces.
    ============================================================ */

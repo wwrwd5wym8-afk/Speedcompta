@@ -20,7 +20,7 @@ const ADM = {
     let c = null;
     try { if (Store.mode === "db") { const s = await Store.db.doc("app/config").get(); if (s.exists) c = plain(s.data()); } else c = JSON.parse(localStorage.getItem("sc:config") || "null"); } catch (e) { }
     CONFIG = mergeCfg(DEFAULT_CONFIG(), c || {});
-    try { const b = CONFIG.branding; const loc = localStorage.getItem("sc:brandLocal"); if ((!b.nom || (b.nom === "SpeedCompta" && !b.nomSet)) ) b.nom = loc || "Speedix"; if (loc && b.nom !== loc && !b.nomSet) b.nom = loc; const bc = JSON.parse(localStorage.getItem("sc:brandCache") || "{}") || {}; bc.nom = b.nom; localStorage.setItem("sc:brandCache", JSON.stringify(bc)); } catch (e) { }
+    try { const b = CONFIG.branding; const loc = localStorage.getItem("sc:brandLocal"); if ((!b.nom || /speed\s*-?\s*compta/i.test(b.nom)) ) b.nom = loc || "Speedix"; if (loc && b.nom !== loc && !b.nomSet) b.nom = loc; const bc = JSON.parse(localStorage.getItem("sc:brandCache") || "{}") || {}; bc.nom = b.nom; localStorage.setItem("sc:brandCache", JSON.stringify(bc)); } catch (e) { }
   },
   async save(note) {
     CONFIG.version = (CONFIG.version || 0) + 1; CONFIG.majLe = new Date().toISOString(); CONFIG.majPar = UI.userName || "Administrateur";
@@ -130,7 +130,7 @@ async function admLoadUsers() {
 ADM_VIEWS.marque = () => `<div class="grid g2"><section class="card"><div class="card-h"><h2>Identité du logiciel</h2></div><div class="card-b grid g2">
   ${cIn("branding.nom", "Nom du logiciel")}${cIn("branding.slogan", "Slogan")}
   ${cIn("branding.primaire", "Couleur principale", "color")}${cIn("branding.menu", "Couleur du menu", "color")}${cIn("branding.menuActif", "Couleur de l'élément actif du menu", "color")}${cIn("branding.logo", "Couleur de la 2e partie du nom", "color")}
-  <label class="f" style="grid-column:1/-1">Mention en pied de page des PDF<input class="in" id="cf-pied" data-ch="cfg" data-p="branding.piedPDF" value="${esc(UI.cfg.branding.piedPDF || "")}" placeholder="Document établi avec SpeedCompta"></label></div></section>
+  <label class="f" style="grid-column:1/-1">Mention en pied de page des PDF<input class="in" id="cf-pied" data-ch="cfg" data-p="branding.piedPDF" value="${esc(UI.cfg.branding.piedPDF || "")}" placeholder="Document établi avec Speedix"></label></div></section>
   <section class="card"><div class="card-h"><h2>Textes</h2></div><div class="card-b stack">
   <label class="f">Astuces « Le saviez-vous ? » (une par ligne)<textarea class="in" rows="5" id="cf-tips" data-ch="cfgLines" data-p="textes.astuces">${esc((UI.cfg.textes.astuces || []).join("\n"))}</textarea></label>
   <label class="f">Message d'accueil affiché sur le tableau de bord (facultatif)<textarea class="in" rows="2" id="cf-acc2" data-ch="cfg" data-p="textes.accueil">${esc(UI.cfg.textes.accueil || "")}</textarea></label>

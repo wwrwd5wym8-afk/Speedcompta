@@ -19,7 +19,7 @@ function ctBlocks(text) {
   return out.filter((b, i, a) => !(b.k === "sp" && (i === 0 || (a[i - 1] && a[i - 1].k === "sp"))));
 }
 const ctCol = () => scPrim();
-const ctEditeur = () => { try { return venteCfg().societe || (CONFIG.branding && CONFIG.branding.nom) || "Speedix"; } catch (e) { return "SpeedCompta"; } };
+const ctEditeur = () => { try { return venteCfg().societe || (CONFIG.branding && CONFIG.branding.nom) || "Speedix"; } catch (e) { return "Speedix"; } };
 function ctPDF(docTitle, text, client) {
   const P = ctCol(), N = "#0B1733", INK = "#1E293B", MUT = "#64748B"; const p = new MiniPDF(); p.title = docTitle; const M = 50, W = p.W - 2 * M; let y = 0; const B = ctBlocks(text);
   const h1 = (B.find(b => b.k === "h1") || {}).t || docTitle; const sub = (B.find(b => b.k === "sub") || {}).t || "";

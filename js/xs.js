@@ -20,7 +20,7 @@ class XSheet {
   row(o, h) { const r = ++this.r; Object.entries(o || {}).forEach(([c, x]) => { if (x == null) return; const cell = typeof x === "object" && !Array.isArray(x) ? Object.assign({}, x) : { v: x }; cell.r = r; cell.c = c; this.cells[c + r] = cell; if (cell.id) this.ids[cell.id] = c + r; if (cell.cs > 1 || cell.rs > 1) this.merges.push(c + r + ":" + String.fromCharCode(c.charCodeAt(0) + (cell.cs || 1) - 1) + (r + (cell.rs || 1) - 1)); }); if (h) (this.hts ||= {})[r] = h; return r; }
   skip(n) { this.r += n || 1; return this.r; }
 }
-/* en-tête SpeedCompta des feuilles (7 lignes, les références des formules restent inchangées) */
+/* en-tête Speedix des feuilles (7 lignes, les références des formules restent inchangées) */
 function xsBanner(sh, cycle, cycleCode, titre, last) { const ex = exCur(); const t = sh.tool; const L = last || "J"; const n = xsCol(L) + 1; const half = Math.max(2, Math.floor(n / 2));
   const cyc = String(cycle || "").replace(/^CYCLE\s+/i, ""); const cl = xsPolishTxt(cyc);
   sh.row({ A: { v: xsPolishTxt(titre), st: "banT", cs: n, al: "l" } }, 34);

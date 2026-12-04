@@ -1,7 +1,7 @@
 /* ============================================================================
    Masquer la mention du logiciel et la date d'édition dans toutes les éditions PDF
    « Document établi avec Speedix le 17/11/2026 », « Prévisions réalisées avec Speedix »,
-   « Établi avec SpeedCompta le … » : chaque partie peut être masquée séparément.
+   « Établi avec Speedix le … » : chaque partie peut être masquée séparément.
    Les dates comptables (« au 31/12/2026 », « du … au … ») et les dates de signature
    (« Fait à …, le … », « A …, le … ») ne sont jamais touchées.
    ========================================================================== */

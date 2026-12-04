@@ -1,4 +1,4 @@
-/* ================= Espace client : accueil d'un nouveau client, icône SpeedCompta, kit de lien ================= */
+/* ================= Espace client : accueil d'un nouveau client, icône Speedix, kit de lien ================= */
 const SC_ICON_SVG = SCLOGO.iconSVG();
 const scIconURL = () => (typeof scLogo === "function" && scLogo().custom) ? scLogo().img : "data:image/svg+xml;charset=utf-8," + encodeURIComponent(SC_ICON_SVG);
 function scSetFavicon() { try { let l = document.querySelector('link[rel="icon"]'); if (!l) { l = document.createElement("link"); l.rel = "icon"; document.head.appendChild(l); } l.type = "image/svg+xml"; l.href = scIconURL(); document.title = (CONFIG && CONFIG.branding && CONFIG.branding.nom) || "Speedix"; } catch (e) { } }
@@ -38,14 +38,14 @@ const WELACT = {
   welOff: () => { UI._welOff = !UI._welOff; render(); },
   welPrev: () => { UI._welcome = "preview"; UI._welOff = false; render(); try { window.scrollTo(0, 0); } catch (e) { } },
   welBack: () => { UI._welcome = null; UI.modal = null; render(); },
-  scIconDl: async () => { try { const png = await scIconPNG(512); deliverFile("speedcompta-icone.png", png, "png", null, { cat: "Site", lib: "Icône SpeedCompta" }); } catch (e) { toast("Icône indisponible dans cette vue."); } },
-  scLinkDl: () => { const V = venteCfg(); const s = V.site || {}; if (!s.appUrl) { toast("Renseignez d'abord le lien du logiciel."); return; } deliverFile("index.html", new TextEncoder().encode(scLinkPage(V)), "html", null, { cat: "Site", lib: "Page de lien SpeedCompta" }); }
+  scIconDl: async () => { try { const png = await scIconPNG(512); deliverFile("speedcompta-icone.png", png, "png", null, { cat: "Site", lib: "Icône Speedix" }); } catch (e) { toast("Icône indisponible dans cette vue."); } },
+  scLinkDl: () => { const V = venteCfg(); const s = V.site || {}; if (!s.appUrl) { toast("Renseignez d'abord le lien du logiciel."); return; } deliverFile("index.html", new TextEncoder().encode(scLinkPage(V)), "html", null, { cat: "Site", lib: "Page de lien Speedix" }); }
 };
 SACT.createDossier = async function () { if (UI._welcome === "preview") { closeModal(); toast("Aperçu : rien n'est créé sur votre compte éditeur."); return; } UI._welcome = null; return _createDossierWel.apply(this, arguments); };
 LICACT.licRedeemGo = async function () { if (UI._welcome === "preview") { toast("Aperçu : le code n'est pas activé sur votre compte éditeur."); return; } return _redeemWel.apply(this, arguments); };
 Object.assign(LICACT, WELACT);
 
-/* ---------- Page de lien (votre domaine) : aperçu « SpeedCompta » + icône dans WhatsApp, e-mail, SMS ---------- */
+/* ---------- Page de lien (votre domaine) : aperçu « Speedix » + icône dans WhatsApp, e-mail, SMS ---------- */
 function scOG(V, title) { const s = V.site || {}; const dom = (s.domaine || "").trim().replace(/\/+$/, ""); const nom = (CONFIG.branding && CONFIG.branding.nom) || "Speedix"; const d = esc(s.sousTitre || "Logiciel de comptabilité en ligne");
   return `<link rel="icon" type="image/svg+xml" href="${scIconURL()}"><meta property="og:type" content="website"><meta property="og:site_name" content="${esc(nom)}"><meta property="og:title" content="${esc(title || nom)}"><meta property="og:description" content="${d}">${dom ? `<link rel="apple-touch-icon" href="${esc(dom)}/speedcompta-icone.png"><meta name="apple-mobile-web-app-title" content="${esc(nom)}"><meta name="theme-color" content="#0F3D3E"><meta property="og:image" content="${esc(dom)}/speedcompta-icone.png"><meta property="og:url" content="${esc(dom)}">` : ""}<meta name="twitter:card" content="summary">`; }
 function scLinkPage(V) { const s = V.site || {}; const nom = (CONFIG.branding && CONFIG.branding.nom) || "Speedix"; const app = s.appUrl;
