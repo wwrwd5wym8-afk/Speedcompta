@@ -120,8 +120,21 @@
       <label class="f">Classer automatiquement les factures déposées dans la saisie<select class="in" data-ch="gxCfg" data-k="dep"><option value="1" ${c.dep ? "selected" : ""}>Oui</option><option value="0" ${c.dep ? "" : "selected"}>Non</option></select><small class="muted">Chaque facture déposée est copiée dans GED › Factures déposées › fournisseurs ou clients › période.</small></label>
       <label class="f">Découpage de la période<select class="in" data-ch="gxCfg" data-k="per"><option value="mois" ${c.per === "mois" ? "selected" : ""}>Année › mois</option><option value="trim" ${c.per === "trim" ? "selected" : ""}>Année › trimestre</option><option value="annee" ${c.per === "annee" ? "selected" : ""}>Année</option></select><small class="muted">Période déterminée par la date de la facture.</small></label></div></div></section>`;
     const i = h.indexOf('<div class="grid g2">'); return i < 0 ? h + card : h.slice(0, i) + card + h.slice(i); };
+
+  /* ---------- page Paramètres de la GED : réglages Speedix Docs (sans aperçu de l'ancien explorateur) ---------- */
+  const _gc = VIEWS.gedCfg; if (typeof _gc === "function") VIEWS.gedCfg = function () { const h = _gc.apply(this, arguments); if (gxCfg().ui === "classic") return h; const c = gxCfg();
+    const t = document.createElement("template"); t.innerHTML = h;
+    t.content.querySelectorAll(".gdc-r,.gdc-pv,.gdc-scope").forEach(n => n.remove());
+    t.content.querySelectorAll("section").forEach(sec => { const h2 = sec.querySelector("h2"); if (h2 && /^(Thème|Couleurs|Police et forme|Mise en page et alignements|Colonnes|Libellés)$/.test(h2.textContent.trim())) sec.remove(); });
+    const top = `<section class="panel" style="margin-bottom:14px"><div class="panel-h"><h2>📁 Speedix Docs</h2><button class="btn sm" data-act="go" data-v="ged">Ouvrir la GED</button></div><div class="panel-b"><div class="grid g2">
+      <label class="f">Présentation<select class="in" data-ch="gxCfg" data-k="ui"><option value="docs" selected>Speedix Docs (moderne)</option><option value="classic">Ancienne présentation</option></select><small class="muted">Espaces colorés, recherche, filtres par type et période, documents groupés par mois.</small></label>
+      <label class="f">Classer automatiquement les factures déposées dans la saisie<select class="in" data-ch="gxCfg" data-k="dep"><option value="1" ${c.dep ? "selected" : ""}>Oui</option><option value="0" ${c.dep ? "" : "selected"}>Non</option></select><small class="muted">GED › Factures déposées › fournisseurs ou clients › période de la facture.</small></label>
+      <label class="f">Découpage de la période<select class="in" data-ch="gxCfg" data-k="per"><option value="mois" ${c.per === "mois" ? "selected" : ""}>Année › mois</option><option value="trim" ${c.per === "trim" ? "selected" : ""}>Année › trimestre</option><option value="annee" ${c.per === "annee" ? "selected" : ""}>Année</option></select></label></div></div></section>`;
+    const wrap = document.createElement("div"); wrap.appendChild(t.content.cloneNode(true)); const html = wrap.innerHTML;
+    const k = html.indexOf('<section'); return '<div class="gx-cfg">' + (k < 0 ? top + html : html.slice(0, k) + top + html.slice(k)) + '</div>'; };
   /* ---------- styles ---------- */
   const css = `
+.gx-cfg .gdc{grid-template-columns:minmax(0,1fr)!important}
 .gx{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start;position:relative;outline:0}
 .gx.hasdet{grid-template-columns:260px minmax(0,1fr) 320px}
 .gx-i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}

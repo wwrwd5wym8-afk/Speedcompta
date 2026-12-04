@@ -72,7 +72,7 @@ html.uix .toast{background:#0B1F20!important;color:#fff!important;border-radius:
 html.uix .kx-menu,html.uix .wx-ctx,html.uix .pk-box{border-radius:16px!important;box-shadow:0 24px 60px -24px rgba(8,22,22,.45)!important}
 @media (max-width:900px){html.uix .pg-h h1,html.uix .topbar h1{font-size:24px!important}}`;
   const st = document.createElement("style"); st.id = "uixCss"; st.textContent = css; document.head.appendChild(st);
-  const apply = () => { let c = {}; try { c = typeof uimCfg === "function" ? uimCfg() : {}; } catch (e) { } document.documentElement.classList.toggle("uix", c.on !== 0 && (c.style || "ultra") === "ultra"); };
+  const apply = () => { let c = {}; try { c = typeof uimCfg === "function" ? uimCfg() : {}; } catch (e) { } document.documentElement.classList.toggle("uix", c.on !== 0 && c.style === "ultra"); };
   apply(); window.uixApply = apply;
   if (typeof modAfterRender === "function") { const _m = modAfterRender; modAfterRender = function () { const r = _m.apply(this, arguments); try { apply(); } catch (e) { } return r; }; }
 })();
