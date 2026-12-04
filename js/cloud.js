@@ -108,7 +108,7 @@
 .lx{--t:#0F3D3E;--t2:#13585A;--g:#F5B700;--c:#FBF8F2;position:relative;min-height:100vh;display:flex;flex-direction:column;align-items:center;font-family:"Plus Jakarta Sans",system-ui,sans-serif;color:#0F1B33;padding:0 16px 48px;box-sizing:border-box}
 .lx *{box-sizing:border-box}
 .lx-bg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:var(--c)}
-.lx-bg i{position:absolute;border-radius:50%;filter:blur(60px);opacity:.9;animation:lxDrift 24s ease-in-out infinite alternate}
+.lx-bg i{position:absolute;border-radius:50%;opacity:.9}
 .lx-bg i:nth-child(1){width:60vw;height:60vw;left:-18vw;top:-24vw;background:radial-gradient(circle,rgba(19,88,90,.22) 0,rgba(19,88,90,0) 65%)}
 .lx-bg i:nth-child(2){width:46vw;height:46vw;left:28vw;top:-28vw;background:radial-gradient(circle,rgba(245,183,0,.24) 0,rgba(245,183,0,0) 65%);animation-duration:28s}
 .lx-bg i:nth-child(3){width:62vw;height:62vw;right:-22vw;top:-8vw;background:radial-gradient(circle,rgba(15,61,62,.20) 0,rgba(15,61,62,0) 66%);animation-duration:32s}

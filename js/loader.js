@@ -9,14 +9,13 @@ function ldCfg() { let o = {}; try { o = (typeof S !== "undefined" && S && S.ldC
 const SCLOAD = (function () {
   let top = null, card = null, pend = 0, tmTop = 0, tmHide = 0, shownAt = 0;
   const css = `
-#scTop{position:fixed;left:0;top:0;height:3px;width:100%;z-index:100000;pointer-events:none;opacity:0;transition:opacity .25s}
-#scTop.on{opacity:1}#scTop i{position:absolute;top:0;bottom:0;left:-35%;width:35%;border-radius:0 3px 3px 0;background:linear-gradient(90deg,transparent,var(--ld-a,#0F3D3E) 30%,var(--ld-b,#F5B700));box-shadow:0 0 10px var(--ld-b,#F5B700);animation:ldTop 1.05s cubic-bezier(.6,0,.35,1) infinite}
+#scTop{position:fixed;left:0;top:0;height:3px;width:100%;z-index:100000;pointer-events:none;display:none}
+#scTop.on{display:block}#scTop i{position:absolute;top:0;bottom:0;left:-35%;width:35%;border-radius:0 3px 3px 0;background:linear-gradient(90deg,transparent,var(--ld-a,#0F3D3E) 30%,var(--ld-b,#F5B700));box-shadow:0 0 10px var(--ld-b,#F5B700);animation:ldTop 1.05s cubic-bezier(.6,0,.35,1) infinite}
 #scTop i+i{animation-delay:.52s;opacity:.55}
 @keyframes ldTop{0%{left:-35%}100%{left:100%}}
-#scLd{position:fixed;inset:0;z-index:99990;display:grid;place-items:center;background:rgba(246,249,248,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);opacity:0;transition:opacity .2s;pointer-events:none}
-#scLd.on{opacity:1;pointer-events:auto}
-#scLd .ld-c{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid #E3EBEA;border-radius:16px;padding:14px 20px 14px 14px;box-shadow:0 18px 50px -18px rgba(15,61,62,.45);transform:translateY(6px) scale(.98);transition:transform .25s cubic-bezier(.34,1.4,.64,1);min-width:240px;max-width:min(420px,88vw)}
-#scLd.on .ld-c{transform:none}
+#scLd{position:fixed;inset:0;z-index:99990;display:none;place-items:center;background:rgba(246,249,248,.78)}
+#scLd.on{display:grid;animation:ldFade .2s ease-out}@keyframes ldFade{from{opacity:0}}
+#scLd .ld-c{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid #E3EBEA;border-radius:16px;padding:14px 20px 14px 14px;box-shadow:0 18px 50px -18px rgba(15,61,62,.45);min-width:240px;max-width:min(420px,88vw)}
 #scLd .ld-ic{position:relative;width:44px;height:44px;border-radius:13px;background:var(--ld-a,#0F3D3E);display:grid;place-items:center;flex:none}
 #scLd .ld-ic:before{content:"";position:absolute;inset:-5px;border-radius:17px;border:2px solid transparent;border-top-color:var(--ld-b,#F5B700);border-left-color:var(--ld-b,#F5B700);animation:ldSpin .9s linear infinite}
 #scLd .ld-ic svg{width:30px;height:30px;overflow:visible}#scLd .m-ndl{transform-box:view-box;transform-origin:48px 48px;animation:ldNdl 1.3s cubic-bezier(.45,0,.2,1) infinite}
