@@ -6,27 +6,23 @@
 (function () {
   const css = `
 html.uix{--ux-ink:#0B1F20;--ux-ink2:#4B5F60;--ux-mut:#7A8C8C;--ux-teal:#0F3D3E;--ux-teal2:#13585A;--ux-mint:#2BB3A0;--ux-gold:#F5B700;--ux-bg:#F2F5F5;--ux-line:rgba(15,61,62,.08);--ux-sh:0 1px 2px rgba(11,31,32,.04),0 14px 34px -20px rgba(11,31,32,.22);--ux-sh2:0 2px 4px rgba(11,31,32,.05),0 22px 44px -22px rgba(11,31,32,.32)}
-html.uix body{background:radial-gradient(1100px 520px at 100% -8%,rgba(43,179,160,.10),transparent 62%),radial-gradient(800px 420px at 30% -18%,rgba(245,183,0,.07),transparent 60%),var(--ux-bg)!important;color:var(--ux-ink);letter-spacing:-.003em}
-/* ---------- menu latéral ---------- */
-html.uix .rail{background:linear-gradient(180deg,#0F3A3B 0%,#0B2C2D 55%,#092425 100%)!important;color:rgba(255,255,255,.74)!important;border-right:0!important;box-shadow:inset -1px 0 0 rgba(255,255,255,.04)}
-html.uix .rail .brand2 .logo{color:#fff!important}html.uix .rail .brand2 .tag{color:rgba(255,255,255,.55)!important}
-html.uix .rail .sc-mk .m-arc{stroke:#fff!important}html.uix .rail .sc-mk .m-hub{fill:#fff!important}html.uix .rail .sc-mk svg{filter:drop-shadow(0 4px 12px rgba(43,179,160,.45))}
-html.uix .rail .nav2 a{color:rgba(255,255,255,.74)!important;border-radius:12px!important;margin:1px 10px!important;transition:background .15s,color .15s}
-html.uix .rail .nav2 a .ic,html.uix .rail .nav2 a svg{stroke:currentColor;opacity:.85}
-html.uix .rail .nav2 a:hover{background:rgba(255,255,255,.07)!important;color:#fff!important}
-html.uix .rail .nav2 a.on{background:linear-gradient(90deg,rgba(43,179,160,.30),rgba(43,179,160,.10))!important;color:#fff!important;font-weight:700;box-shadow:inset 3px 0 0 var(--ux-gold),0 8px 22px -14px rgba(43,179,160,.8)!important}
-html.uix .rail .nav2 a.on svg,html.uix .rail .nav2 a.on .ic{opacity:1;color:#7EE2D2}
-html.uix .rail .navsep{border-color:rgba(255,255,255,.08)!important;background:rgba(255,255,255,.08)!important}
-html.uix .rail .subnav{border-left-color:rgba(255,255,255,.14)!important}
-html.uix .rail .subnav a{color:rgba(255,255,255,.62)!important;background:transparent!important;border:0!important;border-radius:9px!important}
-html.uix .rail .subnav a:hover{color:#fff!important;background:rgba(255,255,255,.06)!important}
-html.uix .rail .subnav a.on{color:#fff!important;background:rgba(255,255,255,.10)!important;font-weight:600;box-shadow:inset 2px 0 0 var(--ux-gold)!important}
-html.uix .rail .nav2 .nb{background:var(--ux-gold)!important;color:#3A2A00!important;font-weight:700}
-html.uix .rail .railbox{background:rgba(255,255,255,.05)!important;border:1px solid rgba(255,255,255,.08)!important;color:rgba(255,255,255,.72)!important;border-radius:16px!important}
-html.uix .rail .railbox b,html.uix .rail .railbox .rb-t{color:#fff!important}
-html.uix .rail .rb-btn{background:linear-gradient(135deg,var(--ux-mint),#1F8E80)!important;color:#fff!important;border:0!important;border-radius:10px!important}
-html.uix .rail .rb-link{color:#7EE2D2!important}
-html.uix .rail *{scrollbar-color:rgba(255,255,255,.18) transparent}
+html.uix body{background:#fff!important;color:var(--ux-ink);letter-spacing:-.003em}
+/* ---------- menu latéral (fond blanc) ---------- */
+html.uix .rail{background:#fff!important;color:#33494A!important;border-right:1px solid var(--ux-line)!important;box-shadow:8px 0 30px -28px rgba(11,31,32,.35)}
+html.uix .rail .brand2 .logo{color:var(--ux-ink)!important}html.uix .rail .brand2 .tag{color:var(--ux-mut)!important}
+html.uix .rail .nav2 a{color:#33494A!important;border-radius:12px!important;margin:1px 10px!important;transition:background .15s,color .15s}
+html.uix .rail .nav2 a:hover{background:#F1F6F5!important;color:var(--ux-ink)!important}
+html.uix .rail .nav2 a.on{background:linear-gradient(135deg,#17696A,#0F3D3E)!important;color:#fff!important;font-weight:700;box-shadow:0 10px 22px -12px rgba(15,61,62,.7)!important}
+html.uix .rail .nav2 a.on svg,html.uix .rail .nav2 a.on .ic{color:#fff;opacity:1}
+html.uix .rail .subnav{border-left-color:rgba(15,61,62,.12)!important}
+html.uix .rail .subnav a{color:#4B5F60!important;background:transparent!important;border:0!important;border-radius:9px!important}
+html.uix .rail .subnav a:hover{color:var(--ux-ink)!important;background:#F1F6F5!important}
+html.uix .rail .subnav a.on{color:#0F3D3E!important;background:#E8F4F1!important;font-weight:700;box-shadow:inset 3px 0 0 var(--ux-gold)!important}
+html.uix .rail .nav2 .nb{background:#FFF1C2!important;color:#7A5A00!important;font-weight:700}
+html.uix .rail .railbox{background:#F6FAF9!important;border:1px solid var(--ux-line)!important;color:#4B5F60!important;border-radius:16px!important}
+html.uix .rail .railbox b,html.uix .rail .railbox .rb-t{color:var(--ux-ink)!important}
+html.uix .rail .rb-btn{background:linear-gradient(135deg,#17696A,#0F3D3E)!important;color:#fff!important;border:0!important;border-radius:10px!important}
+html.uix .rail .rb-link{color:#13585A!important}
 /* ---------- en-tête ---------- */
 html.uix .hdr{background:rgba(255,255,255,.92)!important;border-bottom:1px solid var(--ux-line)!important;box-shadow:0 8px 24px -22px rgba(11,31,32,.4);backdrop-filter:none!important}
 html.uix .hdr .srch input,html.uix .hdr .srch .in{background:#EEF3F3!important;border:1px solid transparent!important;border-radius:999px!important;height:40px;transition:background .15s,box-shadow .15s}
