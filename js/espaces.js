@@ -10,7 +10,7 @@ const SPACES = {
   jrn: { lib: "Vue d'ensemble", mod: "compta", tabs: [
     ["compta", "Tableau de bord"], ["consult", "Synthèse des journaux & saisie", () => spCons("jrn"), () => consTab() === "jrn" || UI.view === "grille" || UI.view === "saisie", ["grille", "saisie"]],
     ["consult", "Grand livre", () => spCons("gl"), () => consTab() === "gl"], ["balrev", "Balance générale", () => spBr("gen"), () => brType() === "gen"],
-    ["paramCompta", "Paramétrage comptable", () => { UI.sub.pc = { tab: "reg", q: "" }; }]] },
+    ["paramCompta", "Paramètres : plan comptable et saisie", () => { UI.sub.pc = { tab: "pln", q: "" }; }, null, ["plan"]]] },
   cli: { lib: "Clients", mod: "factu", tabs: [
     ["cptCli", "Vue d'ensemble"], ["ventes", "Factures et devis"], ["grille", "Saisie des ventes", () => spGrid("VEN", "VT"), () => gType() === "VEN"],
     ["factu", "Encaissements et relances"], ["consult", "Grand livre clients", () => spGL(collC()), () => consTab() === "gl" && String((UI.sub.consult || {}).compte).startsWith("41")],

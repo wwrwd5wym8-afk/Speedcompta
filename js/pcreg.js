@@ -46,14 +46,16 @@ const _marPc = modAfterRender; modAfterRender = function () { _marPc.apply(this,
 
 /* ---------- vue : rubriques ---------- */
 const PC_NAV = [["Paramètres généraux", [["reg", "Réglages"], ["tva", "Taux de TVA"], ["ech", "Conditions de règlement"]]],
-  ["Plan comptable", [["cpt", "Comptes généraux"], ["coll", "Comptes collectifs"], ["aux", "Comptes auxiliaires"], ["rac", "Racines des auxiliaires"], ["rib", "Coordonnées bancaires des auxiliaires"], ["corr", "Comptes de correspondance"]]],
+  ["Plan comptable", [["pln", "Plan comptable et journaux"], ["cpt", "Comptes généraux"], ["coll", "Comptes collectifs"], ["aux", "Comptes auxiliaires"], ["rac", "Racines des auxiliaires"], ["rib", "Coordonnées bancaires des auxiliaires"], ["corr", "Comptes de correspondance"]]],
   ["Saisie", [["jrn", "Journaux"], ["mod", "Écritures modèles"], ["bq", "Banques et télécollecte"], ["reg2", "Règles de comptabilisation"]]],
   ["Révision", [["cyc", "Cycles de révision"]]], ["Outils", [["mnt", "Maintenance"]]]];
 VIEWS.paramCompta = () => { const st = UI.sub.pc ||= { tab: "reg", q: "" }; const k = st.tab || "reg";
-  const F = { jrn: pcJournaux, cpt: pcComptes, coll: pcCollectifs, aux: pcAux, bq: pcBanques, reg2: pcRegles, reg: pcvReg, tva: pcvTva, ech: pcvEch, rac: pcvRac, rib: pcvRib, corr: pcvCorr, cyc: pcvCyc, mod: pcvMod, mnt: pcvMnt };
+  const F = { pln: pcvPlan, jrn: pcJournaux, cpt: pcComptes, coll: pcCollectifs, aux: pcAux, bq: pcBanques, reg2: pcRegles, reg: pcvReg, tva: pcvTva, ech: pcvEch, rac: pcvRac, rib: pcvRib, corr: pcvCorr, cyc: pcvCyc, mod: pcvMod, mnt: pcvMnt };
   const lib = PC_NAV.flatMap(g => g[1]).find(x => x[0] === k); const body = (F[k] || pcvReg)();
   return `<div class="pg-h"><div><div class="eyebrow">Comptabilité · paramétrage</div><h1>${esc(lib ? lib[1] : "Paramétrage comptable")}</h1><p class="lead">${esc(S.nom)} · réglages enregistrés automatiquement pour ce dossier.</p></div></div>
   <div class="pcx"><nav class="pcx-nav">${PC_NAV.map(([g, L]) => `<div class="pcx-g">${esc(g)}</div>${L.map(([v, l]) => `<button class="${k === v ? "on" : ""}" data-act="pcTab" data-v="${v}">${esc(l)}</button>`).join("")}`).join("")}</nav><div class="pcx-b">${body}</div></div>${accOptions()}`; };
+/* plan comptable complet (comptes + journaux) intégré aux paramètres comptables */
+function pcvPlan() { const h = typeof VIEWS.plan === "function" ? VIEWS.plan() : ""; return h.replace(/<div class="topbar">[\s\S]*?<\/div><\/div>/, `<div class="row" style="justify-content:flex-end;margin-bottom:10px"><button class="btn pri" data-act="newCompte">+ Nouveau compte</button></div>`); }
 /* l'ancien onglet « reg » (règles) devient « reg2 » */
 (function () { const _t = PCACT.pcTab; PCACT.pcTab = function (el) { (UI.sub.pc ||= {}).tab = el.dataset.v; UI.sub.pc.q = ""; render(); }; })();
 const pcRow = (lib, help, ctl) => `<div class="pcx-r"><div><b>${lib}</b>${help ? `<small>${help}</small>` : ""}</div><div class="pcx-c">${ctl}</div></div>`;

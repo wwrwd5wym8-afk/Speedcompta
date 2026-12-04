@@ -34,13 +34,13 @@ const NAV2 = [
   ["factu", "Facturation clients", ["ventes", "facEdit", "factu", "articles"], [["ventes", "Factures et devis"], ["factu", "Suivi des encaissements"], ["articles", "Articles et prestations"]]],
   ["achats", "Achats / Fournisseurs", ["inbox", "achats", "paCfg"], [["inbox", "Factures reçues (PA, PDF)"], ["achats", "Suivi des paiements"], ["paCfg", "Paramètres PA et import"]]],
   ["banque", "Banque", ["banque", "bqParam"], [["banque", "Rapprochement bancaire"], ["bqParam", "Banques et télécollecte", "bq"], ["bqParam", "Règles de comptabilisation", "reg"]]],
-  ["compta", "Comptabilité", ["compta", "grille", "saisie", "consult", "immos", "emprunts", "cloture", "fec", "paramCompta", "balrev", "flashModeles"], [["compta", "Vue d'ensemble"], ["paramCompta", "Paramétrage", "jrn"], ["grille", "Saisie des écritures"], ["saisie", "Saisie guidée"], ["consult", "Grand livre", "gl"], ["balrev", "Balance générale (révision)", "gen"], ["balrev", "Balance fournisseurs", "fou"], ["balrev", "Balance clients", "cli"], ["flashModeles", "États flash"], ["consult", "Balance (édition)", "bal"], ["consult", "Synthèse des journaux", "jrn"], ["immos", "Immobilisations"], ["emprunts", "Emprunts"], ["cloture", "Clôture"], ["fec", "FEC"], ["plan", "Plan comptable"]]],
+  ["compta", "Comptabilité", ["compta", "grille", "saisie", "consult", "immos", "emprunts", "cloture", "fec", "plan", "paramCompta", "balrev", "flashModeles"], [["compta", "Vue d'ensemble"], ["paramCompta", "Paramétrage", "jrn"], ["grille", "Saisie des écritures"], ["saisie", "Saisie guidée"], ["consult", "Grand livre", "gl"], ["balrev", "Balance générale (révision)", "gen"], ["balrev", "Balance fournisseurs", "fou"], ["balrev", "Balance clients", "cli"], ["flashModeles", "États flash"], ["consult", "Balance (édition)", "bal"], ["consult", "Synthèse des journaux", "jrn"], ["immos", "Immobilisations"], ["emprunts", "Emprunts"], ["cloture", "Clôture"], ["fec", "FEC"], ["plan", "Plan comptable"]]],
   ["tva", "TVA & impôts", ["tva", "is", "echeances"], [["tva", "Déclarations de TVA"], ["is", "Impôt sur les sociétés"], ["echeances", "Échéances fiscales"]]],
   ["pa", "PA (Plateforme Agréée)", ["pa"]],
   ["rapports", "Rapports", ["etats", "exports", "liasseEdit", "documents"], [["etats", "États financiers"], ["exports", "Exports PDF et Excel"], ["liasseEdit", "Modifier la liasse"], ["documents", "Documents"]]],
   ["juridique", "Juridique", ["juridique", "juriModeles"], [["juridique", "Approbation des comptes"], ["juriModeles", "Modèles d'actes"]]],
   ["contacts", "Contacts", ["tiers"]],
-  ["params", "Paramètres", ["params", "plan"]]
+  ["params", "Paramètres", ["params"]]
 ];
 const firstView = k => (NAV2.find(n => n[0] === k) || [])[2][0];
 function navBadge(k) {

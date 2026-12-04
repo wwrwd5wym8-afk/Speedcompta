@@ -79,9 +79,34 @@ html.uim.uim-anim .main-in>*{animation:uimIn .22s ease-out both}@keyframes uimIn
     const i = h.indexOf('<div class="grid g2">'); return i < 0 ? h + card : h.slice(0, i) + card + h.slice(i); };
 })();
 
-/* Plan comptable rangé dans les Paramètres du logiciel : onglets communs Paramètres / Plan comptable */
+/* Plan comptable : ouvert dans Comptabilité › Paramètres (plan comptable et saisie) */
+(function () { if (typeof go !== "function") return; const _g = go; go = function (v) { if (v === "plan" && typeof VIEWS !== "undefined" && VIEWS.paramCompta) { UI.sub.pc = Object.assign(UI.sub.pc || {}, { tab: "pln", q: "" }); UI.space = "jrn"; return _g.call(this, "paramCompta"); } return _g.apply(this, arguments); }; })();
+/* Accueil épuré : mode « Synthèse » (par défaut) ou « Détaillé » (tout l'accueil d'origine) */
 (function () {
-  if (typeof VIEWS === "undefined") return;
-  const bar = on => `<div class="sp-bar"><div class="sp-t"><span class="sp-k">Paramètres ›</span> <b>${on === "plan" ? "Plan comptable" : "Paramètres du logiciel"}</b></div><div class="sp-tabs" role="tablist"><button role="tab" class="sp-tab ${on === "params" ? "on" : ""}" aria-selected="${on === "params"}" data-act="go" data-v="params">Paramètres du logiciel</button><button role="tab" class="sp-tab ${on === "plan" ? "on" : ""}" aria-selected="${on === "plan"}" data-act="go" data-v="plan">Plan comptable</button><span class="sp-sp"></span></div></div>`;
-  ["params", "plan"].forEach(v => { const f = VIEWS[v]; if (typeof f !== "function") return; VIEWS[v] = function () { const h = f.apply(this, arguments); return typeof S !== "undefined" && S ? bar(v) + h : h; }; });
+  if (typeof VIEWS === "undefined" || typeof VIEWS.dashboard !== "function") return;
+  const mode = () => { try { return (typeof S !== "undefined" && S && S.accMode) || localStorage.getItem("sc:accMode") || "syn"; } catch (e) { return "syn"; } };
+  const css = document.createElement("style"); css.textContent = `
+.acc-seg{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:var(--bg2,#f1f5f9);border:1px solid var(--line,#e5e7eb);margin-right:8px}
+.acc-seg button{border:0;background:none;padding:6px 12px;border-radius:8px;font:600 12.5px/1 inherit;color:#64748b;cursor:pointer}
+.acc-seg button.on{background:#fff;color:#0f172a;box-shadow:0 1px 3px rgba(15,23,42,.12)}
+.dash.dsy .vl-card .vl-list,.dash.dsy .vl-card .vl-upd,.dash.dsy .vl-card .card-b:not(.vl-une),.dash.dsy .mods,.dash.dsy .dash-main>.grid.g3,.dash.dsy .promo,.dash.dsy .dash-side>.cta,.dash.dsy .dash-side>.tipc{display:none!important}
+.dash.dsy .dash-side .lst>*:nth-child(n+5){display:none}
+.dash.dsy .vl-card{padding-bottom:4px}
+.dash.dsy .dash-main>*,.dash.dsy .dash-side>*{margin-bottom:16px}
+.dash.dsy .acc-more{display:flex;justify-content:center;margin:4px 0 8px}
+.dash.dsy .acc-more button{border:1px dashed var(--line,#cbd5e1);background:none;border-radius:999px;padding:8px 16px;color:#475569;font:600 12.5px/1 inherit;cursor:pointer}
+.dash.dsy .acc-more button:hover{background:#f8fafc;color:#0f172a}
+.dash:not(.dsy) .acc-more{display:none}
+.dash>.dash-main>.pg-h{flex-wrap:nowrap;align-items:center;gap:10px}.dash>.dash-main>.pg-h>div:first-child{margin-right:auto;min-width:0}.dash>.dash-main>.pg-h .modgear2{white-space:nowrap}`; document.head.appendChild(css);
+  const f = VIEWS.dashboard;
+  VIEWS.dashboard = function () { let h = f.apply(this, arguments); const m = mode();
+    const seg = `<div class="acc-seg" role="tablist" aria-label="Affichage de l'accueil"><button class="${m === "syn" ? "on" : ""}" data-act="accMode" data-m="syn" title="L'essentiel : chiffres clés, trésorerie, échéances et opérations">Synthèse</button><button class="${m === "det" ? "on" : ""}" data-act="accMode" data-m="det" title="Tout l'accueil : veille complète, modules, indicateurs, factures">Détaillé</button></div>`;
+    h = h.replace('<label class="msel">', seg + '<label class="msel">');
+    if (m === "syn") { h = h.replace('<div class="dash">', '<div class="dash dsy">'); h = h.replace('<section class="card mods">', '<div class="acc-more"><button data-act="accMode" data-m="det">Afficher l\'accueil détaillé (veille, modules, indicateurs, factures)</button></div><section class="card mods">'); }
+    return h; };
+  ACT.accMode = el => { const m = el.dataset.m === "det" ? "det" : "syn"; if (typeof S !== "undefined" && S) S.accMode = m; try { localStorage.setItem("sc:accMode", m); } catch (e) { } if (typeof Store !== "undefined") Store.touch(); render(); };
+  CHG.accMode = el => ACT.accMode({ dataset: { m: el.value } });
+  const _p = VIEWS.params; if (typeof _p === "function") VIEWS.params = function () { const h = _p.apply(this, arguments); const m = mode();
+    const card = `<section class="panel" style="margin-bottom:14px"><div class="panel-h"><h2>🏠 Accueil</h2></div><div class="panel-b"><div class="grid g2"><label class="f">Accueil en mode synthèse<select class="in" data-ch="accMode"><option value="syn" ${m === "syn" ? "selected" : ""}>Oui</option><option value="det" ${m === "det" ? "selected" : ""}>Non</option></select><small class="muted">Oui : l'essentiel (chiffres clés, trésorerie à 90 jours, info à la une, échéances et opérations). Non : accueil détaillé complet.</small></label></div></div></section>`;
+    const i = h.indexOf('<div class="grid g2">'); return i < 0 ? h + card : h.slice(0, i) + card + h.slice(i); };
 })();
