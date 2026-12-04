@@ -5,7 +5,7 @@
      Speedix animé, le nom de l'opération et des points de progression ; le bouton cliqué passe en « en cours »
    - réglage Oui / Non dans Paramètres, respect du mode « animations réduites » du système
    ========================================================================== */
-function ldCfg() { let o = {}; try { o = (typeof S !== "undefined" && S && S.ldCfg) || JSON.parse(localStorage.getItem("sc:ldCfg") || "{}") || {}; } catch (e) { } return Object.assign({ on: 1, top: 1 }, o); }
+function ldCfg() { let o = {}; try { o = (typeof S !== "undefined" && S && S.ldCfg) || JSON.parse(localStorage.getItem("sc:ldCfg") || "{}") || {}; } catch (e) { } return Object.assign({ on: 1, top: 0 }, o); }
 const SCLOAD = (function () {
   let top = null, card = null, pend = 0, tmTop = 0, tmHide = 0, shownAt = 0;
   const css = `
@@ -38,7 +38,7 @@ const SCLOAD = (function () {
     pulse() { this.topOn(); this.topOff(420); },
     show(label) { if (!ldCfg().on) return; init(); paint(); const [a, b] = col(); const mk = window.SCLOGO ? SCLOGO.markSVG("#FBF8F2", b) : "";
       card.innerHTML = `<div class="ld-c"><div class="ld-ic">${mk}</div><div><b>${String(label || "Traitement en cours").replace(/[<>&]/g, "")}</b><small>Un instant<i></i><i></i><i></i></small></div></div>`; card.classList.add("on"); shownAt = Date.now(); this.topOn(); },
-    hide() { if (!card) return; const w = Math.max(0, 380 - (Date.now() - shownAt)); setTimeout(() => { card.classList.remove("on"); this.topOff(0); }, w); },
+    hide() { if (!card) return; const w = Math.max(0, 1000 - (Date.now() - shownAt)); setTimeout(() => { card.classList.remove("on"); this.topOff(0); }, w); },
     /* exécute fn après avoir affiché l'animation (le navigateur a le temps de la dessiner) */
     run(label, fn) { if (!ldCfg().on) return fn(); this.show(label); return new Promise((ok, ko) => requestAnimationFrame(() => setTimeout(async () => { try { ok(await fn()); } catch (e) { ko(e); } finally { this.hide(); } }, 30))); }
   };
@@ -47,17 +47,20 @@ const SCLOAD = (function () {
   /* échanges réseau */
   try { const f0 = window.fetch; if (f0 && !f0.__ld) { const f = function () { SCLOAD.net(1); let p; try { p = f0.apply(this, arguments); } catch (e) { SCLOAD.net(-1); throw e; } return p.then(r => { SCLOAD.net(-1); return r; }, e => { SCLOAD.net(-1); throw e; }); }; f.__ld = 1; window.fetch = f; } } catch (e) { }
   /* actions lourdes : nom de l'action → libellé */
-  const HEAVY = [[/liasse|2033|2050|2065|2067|cerfa|edi/i, "Préparation de la liasse fiscale"], [/fec/i, "Génération du FEC"], [/docx|word/i, "Création du document Word"], [/xls|excel/i, "Création du fichier Excel"], [/zip|archive|pack/i, "Préparation de l'archive"], [/pdf|print|imprim/i, "Création du PDF"], [/export|download|telech|dl[A-Z]/i, "Préparation de l'export"]];
+  const HEAVY = [[/^(budImpGo|cnsImpGo|doFecImport|doImportPaste|ecImpOk|fdImpGo|finImpGo|importReleve|pcMapImport|pubMImp|trImp|fbImportGo|immoImpGo|bkImp.*)$|Imp(ort)?Go$/, "Import en cours"], [/liasse|2033|2050|2065|2067|cerfa|edi/i, "Préparation de la liasse fiscale"], [/fec/i, "Génération du FEC"], [/docx|word/i, "Création du document Word"], [/xls|excel/i, "Création du fichier Excel"], [/zip|archive|pack/i, "Préparation de l'archive"], [/pdf|print|imprim/i, "Création du PDF"], [/export|download|telech|dl[A-Z]/i, "Préparation de l'export"]];
   const NOT = /^(go|tab|sub|open|close|toggle|modal|wm|ment|col|pick|set|sel|menu|cancel)/i;
   const label = a => { if (NOT.test(a)) return ""; for (const [re, l] of HEAVY) if (re.test(a)) return l; return ""; };
   document.addEventListener("click", ev => { if (!ldCfg().on) return; const el = ev.target.closest && ev.target.closest("[data-act]"); if (!el || typeof ACT === "undefined") return; const a = el.dataset.act; const fn = ACT[a]; if (typeof fn !== "function") return;
-    if (a === "go" || a === "nav" || a === "goSp") { SCLOAD.pulse(); return; }
     const l = label(a); if (!l || fn.__ld) return; if (window.navigator.standalone && /iP(hone|ad|od)/.test(navigator.userAgent)) return; /* partage iOS : il faut garder le geste de l'utilisateur */
     const w = function (el2, ev2) { el2 && el2.classList && el2.classList.add("ld-busy"); return SCLOAD.run(l, () => fn.call(this, el2, ev2)).finally(() => { try { el2 && el2.classList && el2.classList.remove("ld-busy"); } catch (e) { } }); };
     w.__ld = 1; w.__orig = fn; ACT[a] = w; }, true);
+  /* import d'un fichier (relevé, FEC, balance, factures…) : animation pendant la lecture */
+  document.addEventListener("change", ev => { if (!ldCfg().on) return; const el = ev.target; if (!el || el.type !== "file" || !el.files || !el.files.length || typeof CHG === "undefined") return; const k = el.dataset && el.dataset.ch; const fn = k && CHG[k];
+    if (typeof fn === "function" && !fn.__ld) { const w = function (e2, ev2) { return SCLOAD.run("Import du fichier en cours", () => fn.call(this, e2, ev2)); }; w.__ld = 1; w.__orig = fn; CHG[k] = w; }
+    else if (!k) { SCLOAD.show("Import du fichier en cours"); setTimeout(() => SCLOAD.hide(), 50); } }, true);
   /* Paramètres */
   if (typeof CHG !== "undefined") CHG.ldCfg = el => { const o = Object.assign(ldCfg(), { [el.dataset.k]: el.value === "1" ? 1 : 0 }); if (typeof S !== "undefined" && S) S.ldCfg = o; try { localStorage.setItem("sc:ldCfg", JSON.stringify(o)); } catch (e) { } if (typeof Store !== "undefined") Store.touch(); toast("Réglage enregistré"); render(); };
   const _p = typeof VIEWS !== "undefined" && VIEWS.params; if (typeof _p === "function") VIEWS.params = function () { const h = _p.apply(this, arguments); const c = ldCfg(); const sel = (k, l, hint) => `<label class="f">${l}<select class="in" data-ch="ldCfg" data-k="${k}"><option value="1" ${c[k] ? "selected" : ""}>Oui</option><option value="0" ${c[k] ? "" : "selected"}>Non</option></select>${hint ? `<small class="muted">${hint}</small>` : ""}</label>`;
-    const card = `<section class="panel" style="margin-bottom:14px"><div class="panel-h"><h2>⏳ Animations de chargement</h2><span class="small muted">Interface</span></div><div class="panel-b"><div class="grid g2">${sel("on", "Animation pendant les traitements (PDF, Excel, Word, liasses, exports)", "Carte flottante avec le logo animé ; le bouton cliqué affiche « en cours ».")}${sel("top", "Barre de progression en haut de l'écran", "Pendant les échanges avec le serveur et les changements de page.")}</div></div></section>`;
+    const card = `<section class="panel" style="margin-bottom:14px"><div class="panel-h"><h2>⏳ Animations de chargement</h2><span class="small muted">Interface</span></div><div class="panel-b"><div class="grid g2">${sel("on", "Animation pendant les imports et les exports (PDF, Excel, Word, liasses, FEC, relevés)", "Carte flottante avec le logo animé, environ 1 seconde ; le reste du logiciel ne « mouline » pas.")}${sel("top", "Barre de progression fine pendant les échanges avec le serveur", "Désactivée par défaut.")}</div></div></section>`;
     const i = h.indexOf('<div class="grid g2">'); return i < 0 ? h + card : h.slice(0, i) + card + h.slice(i); };
 })();

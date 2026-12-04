@@ -31,7 +31,9 @@ function fgAcc(ex) { let m = {}; try { m = soldeMap(ex.debut, ex.fin); } catch (
   return { cad: s(["6234"]), rec: s(["6257"]), voy: s(["6251", "6256"]), veh: s(["6135", "6155"]), rem: s(["641", "644"]), res: (() => { try { return Math.round(resultat(ex.debut, ex.fin) / 100); } catch (e) { return 0; } })() }; }
 function fgRow(p) { const r = {}; ["c1", "c2", "c3", "c4", "c6", "c7", "c8"].forEach(k => r[k] = fgN(p[k])); r.c5 = r.c1 + r.c2 + r.c3 + r.c4; r.c9 = r.c5 + r.c6 + r.c7 + r.c8; return r; }
 /* calcul des seuils */
-function fgCalc(ex) { ex = ex || exCur(); const o = fgSt(ex), R = fgRegime(), A = fgAcc(ex), eff = fgEff(), N = eff > 200 ? 10 : 5;
+const FG_C = { k: "", Q: null };
+function fgCalc(ex) { ex = ex || exCur(); const ck = (typeof DATA_V !== "undefined" ? DATA_V : 0) + "|" + ex.id + "|" + JSON.stringify((S.f2067 || {})[ex.id] || {}) + "|" + S.forme + S.fiscal + S.effectif + JSON.stringify(S.fgCfg || {}); if (FG_C.k === ck && FG_C.s === S) return FG_C.Q; const Q = fgCalc0(ex); FG_C.k = ck; FG_C.s = S; FG_C.Q = Q; return Q; }
+function fgCalc0(ex) { const o = fgSt(ex), R = fgRegime(), A = fgAcc(ex), eff = fgEff(), N = eff > 200 ? 10 : 5;
   const rows = o.P.map((p, i) => ({ p, i, r: fgRow(p) })).filter(x => (x.p.nom || "").trim() || x.r.c9).sort((a, b) => b.r.c5 - a.r.c5); const top = rows.slice(0, N);
   const sum = k => top.reduce((a, x) => a + x.r[k], 0); const rem = sum("c5"), maxInd = top.reduce((a, x) => Math.max(a, x.r.c5), 0);
   const cad = o.cad !== "" ? fgN(o.cad) : A.cad, rec = o.rec !== "" ? fgN(o.rec) : A.rec; const seuilRem = N === 10 ? FG_SEUILS.rem10 : FG_SEUILS.rem5;

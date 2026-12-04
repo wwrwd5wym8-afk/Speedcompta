@@ -23,7 +23,11 @@ function nhLabel(s) { let l = ""; try { l = typeof actView === "function" ? actV
   if (s.view === "balrev" && u.br && u.br.type && u.br.type !== "gen") l += " · " + ({ cli: "clients", fou: "fournisseurs" }[u.br.type] || u.br.type);
   if (s.view === "pieces" && u.pz && u.pz.tab === "masse") l += " · saisie en masse";
   return String(l || "Page").replace(/<[^>]+>/g, ""); }
-function nhRecord() { if (NH.lock || !nhOn() || !S || !UI.view || UI.view === "welcome") return; const s = nhSnap(); const sig = nhSig(s); const cur = NH.list[NH.i];
+function nhRecord() { if (NH.lock || !nhOn() || !S || !UI.view || UI.view === "welcome") return; const cur = NH.list[NH.i];
+  /* même page : la copie de l'état est différée (une fois la saisie terminée), pas refaite à chaque affichage */
+  let sp0 = UI.space || ""; try { sp0 = curSpace() || sp0; } catch (e) { } const sig0 = nhSig({ soc: S && S.id, view: UI.view, space: sp0, spTab: UI.spTab || {}, sub: UI.sub || {} });
+  if (cur && cur.sig === sig0) { cur.y = window.scrollY; clearTimeout(NH.tmS); NH.tmS = setTimeout(() => { try { if (NH.list[NH.i] === cur) cur.sub = nhSnap().sub; } catch (e) { } }, 600); return; }
+  const s = nhSnap(); const sig = nhSig(s);
   if (cur && (cur.sig === sig || (cur.view === s.view && nhLabel(s) === cur.lab))) { cur.sub = s.sub; cur.sig = sig; cur.y = window.scrollY; return; }
   if (cur) cur.y = NH.lastY != null ? NH.lastY : cur.y;
   NH.list = NH.list.slice(0, NH.i + 1); s.sig = sig; s.lab = nhLabel(s); NH.list.push(s); if (NH.list.length > 80) NH.list.shift(); NH.i = NH.list.length - 1;

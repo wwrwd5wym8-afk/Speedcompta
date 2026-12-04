@@ -65,7 +65,7 @@ function wmChipHTML() { const cat = wmCatView(); const c = wmCfg(); const t = wm
   return `<span class="wm-chip" title="Filigrane des éditions PDF de cette page (${esc(lab)})"><button class="wm-tb" data-act="wmMenu"><svg viewBox="0 0 24 24"><path d="M12 3s6 6.4 6 11a6 6 0 0 1-12 0c0-4.6 6-11 6-11z"/></svg><span>Filigrane</span><em class="${t ? "" : "off"}">${t ? esc(t) : "aucun"}</em><i>▾</i></button></span>`; }
 (function () {
   const RX = /(^|\s)(pdf|exporter|export|éditer|édition|imprimer|télécharger)(\s|$)|⇩|🖨/i;
-  const _mar = modAfterRender; modAfterRender = function () { _mar.apply(this, arguments); try { const mi = document.querySelector(".main-in"); if (!mi || mi.querySelector(".wm-chip")) return; if (mi.querySelector(".pb-tool")) return;
+  const _mar = modAfterRender; modAfterRender = function () { _mar.apply(this, arguments); try { if (typeof edsReportView === "function" && edsCfg().wm && !edsReportView(UI.view)) return; const mi = document.querySelector(".main-in"); if (!mi || mi.querySelector(".wm-chip")) return; if (mi.querySelector(".pb-tool")) return;
       const btns = [...mi.querySelectorAll("button.btn, a.btn")].filter(b => !b.closest("table,.modal,.pb-dd,.kx-menu,.wm-chip,.ws-bar,.sp-bar,nav,.pb-bar,.pb-tabs") && b.offsetParent && RX.test((b.textContent || "").trim()) && /pdf|export|édit|imprim|télécharg|⇩|🖨/i.test(b.textContent + " " + (b.title || "")));
       const b = btns[0]; if (!b) return; b.insertAdjacentHTML("afterend", wmChipHTML()); } catch (e) { } };
   ACT.wmMenu = el => { const cat = wmCatView(); const c = wmCfg(); const lab = (WM_CATS.find(x => x[0] === cat) || ["", ""])[1]; const r = el.getBoundingClientRect(); const cur = c.on && c.cats[cat] ? c.txt : "none";

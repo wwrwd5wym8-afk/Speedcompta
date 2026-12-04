@@ -12,15 +12,17 @@ function exHasAN(ex) { return E.some(e => e.journal === "AN" && e.date >= ex.deb
 /* ---------- 1. soldes d'ouverture automatiques ---------- */
 (function () {
   const raw = soldeMap; const cache = { v: -1, s: null, m: new Map() };
-  const virt = from => { if (!ctlCfg().virt) return null; const ex = (S.exercices || []).find(x => x.debut === from); if (!ex || exHasAN(ex)) return null;
-    if (cache.v !== DATA_V || cache.s !== S) { cache.v = DATA_V; cache.s = S; cache.m = new Map(); } if (cache.m.has(from)) return cache.m.get(from);
+  const virt = from => { if (!ctlCfg().virt) return null; if (cache.v !== DATA_V || cache.s !== S) { cache.v = DATA_V; cache.s = S; cache.m = new Map(); cache.o = new Map(); } if (cache.m.has(from)) return cache.m.get(from);
+    const ex = (S.exercices || []).find(x => x.debut === from); if (!ex || exHasAN(ex)) { cache.m.set(from, null); return null; }
     const o = {}; let res = 0, n = 0; for (const e of E) { if (e.date >= from) continue; for (const l of e.lignes) { const s = (l.debit || 0) - (l.credit || 0); if (!s) continue; n++; if (l.compte[0] === "6" || l.compte[0] === "7") res += s; else if ("12345".includes(l.compte[0])) o[l.compte] = (o[l.compte] || 0) + s; } }
     if (res) o["110000"] = (o["110000"] || 0) + res; const r = n ? o : null; cache.m.set(from, r); return r; };
   soldeMap = function (from, to) { const m = raw.apply(this, arguments); let v = null; try { v = from ? virt(from) : null; } catch (e) { } if (!v) return m; const rd = typeof ARR !== "undefined" && ARR.on;
-    const o = Object.assign({}, m); for (const c in v) { const x = (o[c] || 0) + (rd ? Math.round(v[c] / 100) * 100 : v[c]); if (x) o[c] = x; else delete o[c]; } return o; };
+    const key = from + "|" + to + "|" + (rd ? 1 : 0) + "|" + (arguments.length > 2 ? JSON.stringify([].slice.call(arguments, 2)) : ""); const hit = cache.o && cache.o.get(key); if (hit && hit.m === m) return hit.o;
+    const o = Object.assign({}, m); for (const c in v) { const x = (o[c] || 0) + (rd ? Math.round(v[c] / 100) * 100 : v[c]); if (x) o[c] = x; else delete o[c]; } if (cache.o) cache.o.set(key, { m, o }); return o; };
 })();
 /* ---------- 2. contrôle des calculs ---------- */
-function ctlRun(ex) { ex = ex || exCur(); const L = []; const add = (g, lib, a, b, det, lvl) => { const ok = Math.abs((a || 0) - (b || 0)) < 1; L.push({ g, lib, a, b, ok, det: ok ? "" : det || "", lvl: ok ? "ok" : lvl || "bad" }); };
+const CTL_C = { k: "", L: null };
+function ctlRun(ex) { ex = ex || exCur(); const ck = (typeof DATA_V !== "undefined" ? DATA_V : 0) + "|" + (ex && ex.id) + "|" + JSON.stringify(S.ctlCfg || {}); if (CTL_C.k === ck && CTL_C.s === S) return CTL_C.L; const L = []; const add = (g, lib, a, b, det, lvl) => { const ok = Math.abs((a || 0) - (b || 0)) < 1; L.push({ g, lib, a, b, ok, det: ok ? "" : det || "", lvl: ok ? "ok" : lvl || "bad" }); };
   const run = () => { const b = bilan(ex), c = compteResultat(ex.debut, ex.fin), m = soldeMap(ex.debut, ex.fin), pv = prevEx(ex);
     const sumK = (ks, f) => ks.reduce((a, k) => a + b.get(k)[f], 0); const IK = IMMO_GRP.flatMap(g => g[1]);
     /* états financiers */

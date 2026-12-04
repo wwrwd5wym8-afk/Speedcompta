@@ -37,7 +37,7 @@ Object.assign(F2ACT, { slAuto: async el => { const src = document.querySelector(
 const SL_SKIP = /^(sl|bi(Show|Dl)|sim(Sl|Show)|brt|paieSepa|modCfg|prvXls)/;
 let slSeq = 0;
 const _marSl = modAfterRender;
-modAfterRender = function () { _marSl.apply(this, arguments); try { const main = $(".main-in"); if (!main || MC("slides", "auto") === false) return;
+modAfterRender = function () { _marSl.apply(this, arguments); try { if (typeof edsSlideView === "function" && edsCfg().sl && !edsSlideView(UI.view)) return; const main = $(".main-in"); if (!main || MC("slides", "auto") === false) return; if (typeof edsSlideView === "function" && edsCfg().sl && main.querySelector(".sl-auto")) return;
   main.querySelectorAll("button[data-act], a[data-act]").forEach(b => { if (b.dataset.slid || SL_SKIP.test(b.dataset.act) || /^(go|spTab|spGo|srcOpen|navGroup|modLink|tab|sub)$/.test(b.dataset.act) || b.closest("td, .modal, .sl-th, .brt-pop, .subnav")) return; const t = (b.textContent || "").trim(); const pdf = b.dataset.f === "pdf" || /(^|\W)PDF(\W|$)/.test(t); if (!pdf || t.length > 32 || /Excel|XML|FEC/i.test(t)) return;
     const id = "s" + (++slSeq); b.dataset.slid = id; const n = document.createElement("button"); n.className = "btn sl-auto" + (b.classList.contains("sm") ? " sm" : ""); n.dataset.act = "slAuto"; n.dataset.for = id; n.title = "Présenter cette édition en diaporama (plein écran, PowerPoint, PDF)"; n.innerHTML = "▶ Diaporama"; b.after(n); }); } catch (e) { logErr("boutons diaporama", e); } };
 (function () { if (MOD_DEFS.slides && !MOD_DEFS.slides.set.some(s => s.k === "auto")) MOD_DEFS.slides.set.push({ k: "auto", lib: "Proposer « ▶ Diaporama » à côté de chaque édition PDF", type: "bool", def: true });
