@@ -39,13 +39,17 @@ const BRP_CL = { 1: ["Capitaux", "#0F3D3E"], 2: ["Immobilisations", "#2C6E8F"], 
     let sorted = true; for (let i = 1; i < rows.length; i++) if ((rows[i].dataset.k || "") < (rows[i - 1].dataset.k || "")) { sorted = false; break; } if (!sorted) return;
     let list = []; try { const R = brRows(st); list = typeof brFilter === "function" ? brFilter(st, R.rows) : R.rows; } catch (e) { }
     const sum = {}; list.forEach(r => { const c = r.num[0]; const s = sum[c] ||= { n: 0, sN: 0, s1: 0, done: 0 }; s.n++; s.sN += r.sN; s.s1 += r.s1; if (r.st === "valide" || r.st === "so") s.done++; });
+    if (st.sel && UI._brpCol[String(st.sel)[0]]) { st.sel = null; st.lsel = []; setTimeout(render, 0); return; }
+    { const em = w.querySelector(".br-mvp .br-empty"); if (em) em.textContent = "Synthèse par classe : ouvrez une classe, puis cliquez sur un compte pour afficher ses mouvements et le lettrer."; }
     let cur = null; rows.forEach(tr => { const c = num(tr); if (c !== cur) { cur = c; const s = sum[c] || { n: 0, sN: 0, s1: 0, done: 0 }; const [lib, col] = BRP_CL[c] || ["Classe " + c, "#5B6E6D"]; const closed = !!UI._brpCol[c]; const p = s.n ? Math.round(s.done / s.n * 100) : 0;
         const g = document.createElement("tr"); g.className = "brp-g" + (closed ? " closed" : ""); g.dataset.c = c; g.style.setProperty("--c", col);
         const lab = `<div class="brp-gi"><span class="brp-gc">${IC.chev}</span><span class="brp-gn">${esc(c)}</span><b>${esc(lib)}</b><small>${s.n} compte${s.n > 1 ? "s" : ""}</small><span class="brp-gp" title="${p} % révisés"><i style="width:${p}%"></i></span><small class="brp-gpp">${p} %</small></div>`;
         if (iN > 0) { let h = `<td colspan="${iN}" class="brp-gl">${lab}</td><td class="r brp-gv">${fmt(s.sN)}</td>`; let used = iN + 1; if (iN1 === iN + 1) { h += `<td class="r brp-gv">${fmt(s.s1)}</td>`; used++; } if (cols > used) h += `<td colspan="${cols - used}" class="brp-gr"></td>`; g.innerHTML = h; }
         else g.innerHTML = `<td colspan="${cols}" class="brp-gl">${lab}</td>`;
         tr.parentNode.insertBefore(g, tr); } if (UI._brpCol[c]) tr.classList.add("brp-hid"); }); }
-  document.addEventListener("click", ev => { const g = ev.target.closest && ev.target.closest("tr.brp-g"); if (g) { const c = g.dataset.c; UI._brpCol[c] = !UI._brpCol[c]; g.classList.toggle("closed", !!UI._brpCol[c]); const tb = g.parentNode; tb.querySelectorAll("tr.br-r").forEach(x => { if ((x.dataset.k || "")[0] === c) x.classList.toggle("brp-hid", !!UI._brpCol[c]); }); return; }
+  document.addEventListener("click", ev => { const g = ev.target.closest && ev.target.closest("tr.brp-g"); if (g) { const c = g.dataset.c; UI._brpCol[c] = !UI._brpCol[c]; g.classList.toggle("closed", !!UI._brpCol[c]); const tb = g.parentNode; tb.querySelectorAll("tr.br-r").forEach(x => { if ((x.dataset.k || "")[0] === c) x.classList.toggle("brp-hid", !!UI._brpCol[c]); });
+      /* classe repliée : ses mouvements ne restent pas affichés (on revient à la synthèse) */
+      const st = brState(); if (UI._brpCol[c] && st.sel && String(st.sel)[0] === c) { st.sel = null; st.lsel = []; render(); } return; }
     document.querySelectorAll(".brp-exp.open").forEach(b => { if (!b.contains(ev.target) || (ev.target.closest && ev.target.closest(".brp-pop [data-act]"))) b.classList.remove("open"); }); });
   /* clavier : ↑ ↓ comptes, / recherche */
   document.addEventListener("keydown", ev => { if (UI.view !== "balrev" || UI.modal || !brpCfg().on || ev.altKey || ev.ctrlKey || ev.metaKey) return; const t = ev.target; if (t && t.closest && t.closest("input, textarea, select, [contenteditable]")) return;
