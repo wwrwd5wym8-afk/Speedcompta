@@ -8,7 +8,7 @@
    - Paramètres › Balance de révision : tableau de bord Oui / Non ; bouton Masquer / Afficher
    ========================================================================== */
 function brwCfg() { let o = {}; try { o = (typeof S !== "undefined" && S && S.brwCfg) || {}; } catch (e) { } return Object.assign({ on: 1, look: 1 }, o); }
-function brwOpen() { try { return localStorage.getItem("sc:brwOpen") !== "0"; } catch (e) { return true; } }
+function brwOpen() { try { return localStorage.getItem("sc:brwOpen") === "1"; } catch (e) { return false; } }
 const BRW_CL = [["1", "Capitaux", "#0F3D3E"], ["2", "Immobilisations", "#2C6E8F"], ["3", "Stocks", "#7A5AA6"], ["4", "Tiers", "#C07A12"], ["5", "Trésorerie", "#1E7A4F"], ["6", "Charges", "#B4443A"], ["7", "Produits", "#3F8F3A"]];
 (function () {
   if (typeof brRows !== "function" || typeof VIEWS === "undefined" || typeof VIEWS.balrev !== "function") return;
@@ -40,11 +40,26 @@ const BRW_CL = [["1", "Capitaux", "#0F3D3E"], ["2", "Immobilisations", "#2C6E8F"
     /* plus fortes variations */
     const top = base.filter(r => r.s1 || r.sN).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 6).filter(r => r.v); const tm = Math.max(1, ...top.map(r => Math.abs(r.v)));
     const vars = top.length ? `<div class="brw-card brw-var"><h3>Plus fortes variations N / N-1</h3>${top.map(r => `<button data-act="brSel" data-k="${esc(r.k)}" class="${st.sel === r.k ? "on" : ""}"><span class="brw-vn"><b>${esc(r.num)}</b>${esc(String(r.lib || "").slice(0, 34))}</span><span class="brw-vb"><i class="${r.v >= 0 ? "up" : "dn"}" style="width:${Math.max(3, Math.abs(r.v) / tm * 100)}%"></i></span><em class="${r.v >= 0 ? "up" : "dn"}">${r.v >= 0 ? "+" : "−"}${fm(Math.abs(r.v)).replace("−", "")}${r.s1 ? ` <small>${r.pct >= 0 ? "+" : ""}${String(r.pct).replace(".", ",")} %</small>` : ""}</em></button>`).join("")}</div>` : "";
-    return `<section class="brw"><div class="brw-h"><span><b>Tableau de bord de la révision</b><small>${n} compte${n > 1 ? "s" : ""} · ${typeof BR_TYPES !== "undefined" ? BR_TYPES[st.type || "gen"] : ""}</small></span>${(st.f && (st.f.num || st.f.st || st.f.sig)) ? `<button class="btn sm" data-act="brwClr">✕ Effacer le filtre du tableau de bord</button>` : ""}<button class="btn sm ghost" data-act="brwTog">Masquer ▴</button></div>
+    return `<section class="brw"><div class="brw-h"><span><b>Tableau de bord de la révision</b><small>${n} compte${n > 1 ? "s" : ""} · ${typeof BR_TYPES !== "undefined" ? BR_TYPES[st.type || "gen"] : ""}</small></span>${(st.f && (st.f.num || st.f.st || st.f.sig)) ? `<button class="btn sm" data-act="brwClr">✕ Effacer le filtre du tableau de bord</button>` : ""}<button class="btn sm ghost" data-act="brwTog">Vue compacte ▴</button></div>
       <div class="brw-g">${ring}${resC}${eqC}${att}</div>${cls}${vars}</section>`; }
+  /* bandeau compact (par défaut) : indicateurs en une ligne + onglets de classes */
+  function strip(st) { const { rows } = brRows(st); const aux = st.type !== "gen"; const base = typeof brFilter === "function" ? brFilter(Object.assign({}, st, { f: {} }), rows) : rows; if (!base.length) return "";
+    const n = base.length, done = base.filter(r => r.st === "valide" || r.st === "so").length, pct = Math.round(done / n * 100); const C = 2 * Math.PI * 15;
+    const rN = aux ? 0 : -base.filter(x => /^[67]/.test(x.num)).reduce((a, x) => a + x.sN, 0), r1 = aux ? 0 : -base.filter(x => /^[67]/.test(x.num)).reduce((a, x) => a + x.s1, 0);
+    const tD = base.reduce((a, r) => a + r.d, 0), tC = base.reduce((a, r) => a + r.c, 0), eq = Math.abs(tD - tC) < 1; const sig = base.filter(r => r.sig).length, ano = base.filter(r => r.st === "anomalie").length, noP = base.filter(r => r.sN && !r.dR.length && !r.dC.length && r.st !== "so").length;
+    const f = st.f || {};
+    const kp = `<div class="brs-k"><span class="brs-ring"><svg viewBox="0 0 36 36"><circle r="15" cx="18" cy="18" fill="none" stroke="#E6EEED" stroke-width="4"/><circle r="15" cx="18" cy="18" fill="none" stroke="#1E7A4F" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(pct / 100 * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 18 18)"/></svg></span><span><b>${pct} %</b><small>${done} / ${n} révisés</small></span></div>
+      ${aux ? "" : `<div class="brs-k"><span><b class="${rN >= 0 ? "pos" : "neg"}" title="${fe(rN)}">${fm(rN)}</b><small>Résultat${r1 ? ` · <i class="${rN - r1 >= 0 ? "up" : "dn"}">${rN - r1 >= 0 ? "▲" : "▼"} ${fm(Math.abs(rN - r1))}</i> vs N-1` : ""}</small></span></div>`}
+      <div class="brs-k"><span><b class="${eq ? "pos" : "neg"}">${eq ? "✓ Équilibrée" : "Écart " + fe(tD - tC)}</b><small>Débit = crédit</small></span></div>
+      <div role="button" tabindex="0" class="brs-k brs-act ${f.sig ? "on" : ""}" data-act="brwSig"><span><b>${sig}</b><small>variations significatives</small></span></div>
+      <div role="button" tabindex="0" class="brs-k brs-act ${f.st === "anomalie" ? "on" : ""} ${ano ? "ko" : ""}" data-act="brwSt" data-v="anomalie"><span><b>${ano}</b><small>non conformes</small></span></div>
+      <div role="button" tabindex="0" class="brs-k brs-act ${f.pc === "non" ? "on" : ""}" data-act="brwNoP"><span><b>${noP}</b><small>sans pièce</small></span></div>
+      <button class="brs-more" data-act="brwTog">Synthèse détaillée ▾</button>`;
+    const tabs = aux ? "" : `<div class="brs-tabs" role="tablist"><button class="${!f.num ? "on" : ""}" data-act="brwCl" data-v="${esc(f.num || "")}">Tous<em>${n}</em></button>${BRW_CL.map(([d, l, c]) => { const R = base.filter(r => r.num[0] === d); if (!R.length) return ""; const dn = R.filter(r => r.st === "valide" || r.st === "so").length; return `<button class="${f.num === d ? "on" : ""}" data-act="brwCl" data-v="${d}" style="--c:${c}"><span class="brs-d">${d}</span>${l}<em>${R.length}</em><i style="width:${Math.round(dn / R.length * 100)}%"></i></button>`; }).join("")}</div>`;
+    return `<section class="brs"><div class="brs-row">${kp}</div>${tabs}</section>`; }
   const _v = VIEWS.balrev; VIEWS.balrev = function () { let h = _v.apply(this, arguments); const c = brwCfg(); const st = brState(); if ((st.mode && st.mode !== "rev") || h.indexOf('class="br-main') < 0) return h;
     if (c.look) h = h.replace('<div class="br-wrap', '<div class="brw-look br-wrap');
-    if (!c.on) return h; let d = ""; if (brwOpen()) { try { d = dash(st); } catch (e) { logErr && logErr("tableau de bord balance", e); } } else d = `<div class="brw-mini"><button class="btn sm" data-act="brwTog">▾ Afficher le tableau de bord de la révision</button></div>`;
+    if (!c.on) return h; let d = ""; if (brwOpen()) { try { d = dash(st); } catch (e) { logErr && logErr("tableau de bord balance", e); } } else { try { d = strip(st); } catch (e) { logErr && logErr("bandeau balance", e); } }
     const i = h.indexOf('<div class="br-main'); return i < 0 ? h : h.slice(0, i) + d + h.slice(i); };
   const F = () => { const st = brState(); st.f ||= {}; return st; };
   Object.assign(ACT, {
@@ -82,6 +97,18 @@ const BRW_CL = [["1", "Capitaux", "#0F3D3E"], ["2", "Immobilisations", "#2C6E8F"
 .brw-vn{font-size:12.5px;color:#26403F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.brw-vn b{font-variant-numeric:tabular-nums;color:#0F3D3E;margin-right:8px}.brw-vb{height:8px;background:#F0F4F3;border-radius:9px;overflow:hidden}.brw-vb i{display:block;height:100%;border-radius:9px}.brw-vb i.up{background:linear-gradient(90deg,#7CC4A0,#1E7A4F)}.brw-vb i.dn{background:linear-gradient(90deg,#F0A7AF,#C2364B)}
 .brw-var em{font-style:normal;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;font-size:12.5px}.brw-var em.up{color:#1E7A4F}.brw-var em.dn{color:#B42318}.brw-var em small{font-weight:600;color:#6B7F7E;margin-left:4px}
 .brw-mini{margin:8px 0 10px}
+.brs{display:flex;flex-direction:column;gap:8px;margin:8px 0 10px;animation:brwIn .25s ease-out both}.brs-row{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
+.brs-k{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #E3EBEA;border-radius:14px;padding:8px 14px;min-height:52px;box-shadow:0 6px 18px -16px rgba(15,61,62,.5)}.brs-k>span{display:flex;flex-direction:column;line-height:1.15}
+.brs-k b{font:800 16px "Plus Jakarta Sans",system-ui,sans-serif;color:#0F3D3E;font-variant-numeric:tabular-nums}.brs-k b.pos{color:#1E7A4F}.brs-k b.neg{color:#C2364B}.brs-k small{font-size:11.5px;color:#6B7F7E}.brs-k small i{font-style:normal;font-weight:700}.brs-k small i.up{color:#1E7A4F}.brs-k small i.dn{color:#B42318}
+.brs-ring svg{width:34px;height:34px;display:block}.brs-ring circle+circle{transition:stroke-dasharray .6s ease}
+.brs-act{cursor:pointer;text-align:left;transition:border-color .15s,transform .15s}.brs-act:hover{border-color:#9FB4B2;transform:translateY(-1px)}.brs-act.on{border-color:#0F3D3E;box-shadow:0 0 0 2px rgba(15,61,62,.12)}.brs-act.ko b{color:#C2364B}
+.brs-more{margin-left:auto;align-self:center;border:0;background:none;color:#13585A;font-weight:600;font-size:13px;cursor:pointer;padding:6px 8px;border-radius:8px}.brs-more:hover{background:#EEF5F3}
+.brs-tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid #E3EBEA}.brs-tabs::-webkit-scrollbar{display:none}
+.brs-tabs button{position:relative;display:inline-flex;align-items:center;gap:7px;white-space:nowrap;border:0;background:none;padding:9px 12px 11px;font-size:13px;font-weight:600;color:#5B6E6D;cursor:pointer;border-radius:10px 10px 0 0}
+.brs-tabs button:hover{color:#0F3D3E;background:#F4F9F8}.brs-tabs button.on{color:#0F3D3E}.brs-tabs button.on::after{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--c,#0F3D3E)}
+.brs-tabs em{font-style:normal;font-size:11px;font-weight:700;color:#6B7F7E;background:#EEF3F2;border-radius:999px;padding:1px 7px}.brs-d{display:grid;place-items:center;width:18px;height:18px;border-radius:6px;background:var(--c);color:#fff;font-size:10.5px;font-weight:800}
+.brs-tabs button i{position:absolute;left:12px;bottom:4px;height:2px;border-radius:2px;background:var(--c);opacity:.35;max-width:calc(100% - 24px)}
+@media(max-width:640px){.brs-row{display:grid;grid-template-columns:1fr 1fr}.brs-more{grid-column:1/-1;margin:0}}
 /* présentation moderne de la balance */
 .brw-look .br-t{border-collapse:separate;border-spacing:0}.brw-look .br-t thead th{position:sticky;top:0;z-index:3;background:#F7FAF9;box-shadow:inset 0 -1px 0 #E3EBEA;font-size:11px;letter-spacing:.06em;color:#5B6E6D}
 .brw-look .br-t tbody tr{transition:background .12s}.brw-look .br-t tbody tr:hover td{background:#F4F9F8}.brw-look .br-t tbody td{border-bottom:1px solid #F0F4F3;font-variant-numeric:tabular-nums}

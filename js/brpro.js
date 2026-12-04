@@ -1,0 +1,82 @@
+/* ============================================================================
+   Balance de révision — présentation « pro »
+   - plein écran par défaut avec un retour moderne : flèche « ← Comptabilité » en haut à gauche (ou Échap)
+   - « Exporter ▾ » regroupe PDF, Excel, Filigrane et Couleurs (ils ne sont plus visibles en permanence)
+   - comptes regroupés par classe avec sous-totaux, repliables d'un clic
+   - typographie moderne : numéros de compte en gras discret, intitulés lisibles, montants alignés,
+     variations en pastilles colorées, statuts en pastilles douces, survol et sélection fluides
+   - clavier : ↑ ↓ pour passer d'un compte à l'autre, / pour chercher un compte, Entrée pour le panneau
+   - Paramètres › Balance de révision : présentation pro Oui / Non, regroupement par classe Oui / Non
+   ========================================================================== */
+function brpCfg() { let o = {}; try { o = (typeof S !== "undefined" && S && S.brpCfg) || {}; } catch (e) { } return Object.assign({ on: 1, grp: 1 }, o); }
+const BRP_CL = { 1: ["Capitaux", "#0F3D3E"], 2: ["Immobilisations", "#2C6E8F"], 3: ["Stocks et en-cours", "#7A5AA6"], 4: ["Comptes de tiers", "#C07A12"], 5: ["Comptes financiers", "#1E7A4F"], 6: ["Charges", "#B4443A"], 7: ["Produits", "#3F8F3A"], 8: ["Comptes spéciaux", "#5B6E6D"] };
+(function () {
+  if (typeof VIEWS === "undefined" || typeof VIEWS.balrev !== "function") return;
+  UI._brpCol = UI._brpCol || {};
+  const IC = { back: '<svg viewBox="0 0 20 20"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>', exp: '<svg viewBox="0 0 20 20"><path d="M10 3v9m0 0 3.5-3.5M10 12 6.5 8.5M4 14v2.5h12V14"/></svg>', chev: '<svg viewBox="0 0 20 20"><path d="m6 8 4 4 4-4"/></svg>' };
+  const _v = VIEWS.balrev; VIEWS.balrev = function () { let h = _v.apply(this, arguments); if (!brpCfg().on) return h; const st = brState(); if ((st.mode && st.mode !== "rev") || h.indexOf('class="br-main') < 0) return h;
+    return h.replace(/<div class="([^"]*)br-wrap/, (m, a) => `<div class="${a}brp br-wrap`); };
+  const fmt = v => (typeof eur === "function" ? eur(v) : (v / 100).toFixed(2));
+  /* après affichage : menu Exporter, retour, groupes par classe, pastilles */
+  const _mar = modAfterRender; modAfterRender = function () { _mar.apply(this, arguments); try { if (UI.view !== "balrev" || !brpCfg().on) return; const w = document.querySelector("#app .brp"); if (!w) return; enhance(w); } catch (e) { logErr && logErr("balance pro", e); } };
+  function enhance(w) { const st = brState(); const foc = document.body.classList.contains("brx-focus");
+    /* 1. retour moderne */
+    const tb = w.querySelector(".br-title") || w.firstElementChild; if (foc && tb && !w.querySelector(".brp-back")) { const b = document.createElement("button"); b.className = "brp-back"; b.dataset.act = "brxFull"; b.title = "Revenir à l'affichage normal (Échap)"; b.innerHTML = IC.back + "<span>Comptabilité</span><kbd>Échap</kbd>"; tb.insertBefore(b, tb.firstChild); }
+    /* 2. menu Exporter */
+    if (!w.querySelector(".brp-exp")) { const items = [...w.querySelectorAll('[data-act="brPdf"], [data-act="brXls"], .wm-chip, .ed-chip')].filter(x => !x.closest(".modal, .brp-pop")); if (items.length) { const box = document.createElement("div"); box.className = "brp-exp"; box.innerHTML = `<button type="button" class="brp-expb">${IC.exp}<span>Exporter</span>${IC.chev}</button><div class="brp-pop" role="menu"><div class="brp-ph">Éditions de la balance</div><div class="brp-pr"></div><div class="brp-ph">Mise en forme des éditions</div><div class="brp-pm"></div></div>`;
+        items[0].parentNode.insertBefore(box, items[0]); const r1 = box.querySelector(".brp-pr"), r2 = box.querySelector(".brp-pm"); items.forEach(x => { (x.matches(".wm-chip, .ed-chip") ? r2 : r1).appendChild(x); }); if (!r2.children.length) { r2.previousElementSibling.remove(); r2.remove(); }
+        box.querySelector(".brp-expb").addEventListener("click", ev => { ev.stopPropagation(); box.classList.toggle("open"); }); } }
+    /* 3. regroupement par classe et pastilles */
+    const tbody = w.querySelector(".br-t tbody"); if (!tbody || tbody.dataset.brp) return; tbody.dataset.brp = "1"; const cols = (w.querySelector(".br-t thead tr") || { children: [] }).children.length || 10;
+    const rows = [...tbody.querySelectorAll("tr.br-r")]; const ths = [...(w.querySelector(".br-t thead tr") || { children: [] }).children].map(t => (t.textContent || "").trim().toLowerCase());
+    const iVar = ths.findIndex(t => t === "variation"), iN = ths.findIndex(t => t === "solde n"), iN1 = ths.findIndex(t => t === "solde n-1");
+    rows.forEach(tr => { const td = tr.children; const vc = iVar >= 0 ? td[iVar] : null; if (vc && vc.textContent.trim()) { const t = vc.textContent.trim(); const neg = /^[-−]/.test(t); vc.innerHTML = `<span class="brp-v ${neg ? "dn" : "up"}">${neg ? "▼" : "▲"} ${t.replace(/^[-−]\s*/, "")}</span>`; }
+      [iN, iN1].forEach(i => { const c = i >= 0 ? td[i] : null; if (c && /^[-−]/.test(c.textContent.trim())) c.classList.add("brp-neg"); }); });
+    if (!brpCfg().grp || st.type !== "gen" || !rows.length) return; const num = tr => { const k = tr.dataset.k || ""; return k[0]; };
+    let sorted = true; for (let i = 1; i < rows.length; i++) if ((rows[i].dataset.k || "") < (rows[i - 1].dataset.k || "")) { sorted = false; break; } if (!sorted) return;
+    let list = []; try { const R = brRows(st); list = typeof brFilter === "function" ? brFilter(st, R.rows) : R.rows; } catch (e) { }
+    const sum = {}; list.forEach(r => { const c = r.num[0]; const s = sum[c] ||= { n: 0, sN: 0, s1: 0, done: 0 }; s.n++; s.sN += r.sN; s.s1 += r.s1; if (r.st === "valide" || r.st === "so") s.done++; });
+    let cur = null; rows.forEach(tr => { const c = num(tr); if (c !== cur) { cur = c; const s = sum[c] || { n: 0, sN: 0, s1: 0, done: 0 }; const [lib, col] = BRP_CL[c] || ["Classe " + c, "#5B6E6D"]; const closed = !!UI._brpCol[c]; const p = s.n ? Math.round(s.done / s.n * 100) : 0;
+        const g = document.createElement("tr"); g.className = "brp-g" + (closed ? " closed" : ""); g.dataset.c = c; g.style.setProperty("--c", col);
+        g.innerHTML = `<td colspan="${cols}"><div class="brp-gi"><span class="brp-gc">${IC.chev}</span><span class="brp-gn">${esc(c)}</span><b>${esc(lib)}</b><small>${s.n} compte${s.n > 1 ? "s" : ""}</small><span class="brp-gp" title="${p} % révisés"><i style="width:${p}%"></i></span><small class="brp-gpp">${p} % révisés</small><span class="brp-gs"><small>Solde N</small>${fmt(s.sN)}</span>${st.n1 ? `<span class="brp-gs"><small>Solde N-1</small>${fmt(s.s1)}</span>` : ""}</div></td>`;
+        tr.parentNode.insertBefore(g, tr); } if (UI._brpCol[c]) tr.classList.add("brp-hid"); }); }
+  document.addEventListener("click", ev => { const g = ev.target.closest && ev.target.closest("tr.brp-g"); if (g) { const c = g.dataset.c; UI._brpCol[c] = !UI._brpCol[c]; g.classList.toggle("closed", !!UI._brpCol[c]); const tb = g.parentNode; tb.querySelectorAll("tr.br-r").forEach(x => { if ((x.dataset.k || "")[0] === c) x.classList.toggle("brp-hid", !!UI._brpCol[c]); }); return; }
+    document.querySelectorAll(".brp-exp.open").forEach(b => { if (!b.contains(ev.target) || (ev.target.closest && ev.target.closest(".brp-pop [data-act]"))) b.classList.remove("open"); }); });
+  /* clavier : ↑ ↓ comptes, / recherche */
+  document.addEventListener("keydown", ev => { if (UI.view !== "balrev" || UI.modal || !brpCfg().on || ev.altKey || ev.ctrlKey || ev.metaKey) return; const t = ev.target; if (t && t.closest && t.closest("input, textarea, select, [contenteditable]")) return;
+    if (ev.key === "/") { const i = document.querySelector('.br-t .br-frow input[data-f="num"], .br-t .br-frow input'); if (i) { ev.preventDefault(); i.focus(); i.select && i.select(); } return; }
+    if (ev.key !== "ArrowDown" && ev.key !== "ArrowUp") return; const R = [...document.querySelectorAll(".br-t tbody tr.br-r:not(.brp-hid)")]; if (!R.length) return; const st = brState(); let i = R.findIndex(r => r.dataset.k === st.sel); i = ev.key === "ArrowDown" ? Math.min(R.length - 1, i + 1) : Math.max(0, i - 1); ev.preventDefault(); const k = R[i].dataset.k; if (k === st.sel) return; st.lsel = []; st.sel = k; render();
+    requestAnimationFrame(() => { const x = document.querySelector(`.br-t tbody tr.br-r[data-k="${CSS.escape(k)}"]`); if (x) x.scrollIntoView({ block: "nearest" }); }); });
+  CHG.brpCfg = el => { S.brpCfg = Object.assign(brpCfg(), { [el.dataset.k]: el.value === "1" ? 1 : 0 }); Store.touch(); toast("Réglage enregistré"); render(); };
+  const _p = VIEWS.params; if (typeof _p === "function") VIEWS.params = function () { const h = _p.apply(this, arguments); const c = brpCfg(); const sel = (k, l, hint) => `<label class="f">${l}<select class="in" data-ch="brpCfg" data-k="${k}"><option value="1" ${c[k] ? "selected" : ""}>Oui</option><option value="0" ${c[k] ? "" : "selected"}>Non</option></select>${hint ? `<small class="muted">${hint}</small>` : ""}</label>`;
+    const card = `<section class="panel" style="margin-bottom:14px"><div class="panel-h"><h2>✨ Balance de révision : présentation pro</h2></div><div class="panel-b"><div class="grid g2">${sel("on", "Présentation pro (retour moderne, menu Exporter, pastilles, clavier ↑ ↓ et /)")}${sel("grp", "Regrouper les comptes par classe avec sous-totaux", "Un clic sur une classe la replie.")}</div></div></section>`;
+    const i = h.indexOf('<div class="grid g2">'); return i < 0 ? h + card : h.slice(0, i) + card + h.slice(i); };
+  const css = document.createElement("style"); css.textContent = `
+.brp{--ink:#13302F;--mut:#6B7F7E;--rule:#E8EFEE;--tint:#F4F9F8;--acc:#0F3D3E;font-feature-settings:"tnum" 1,"cv11" 1}
+.brp .br-t{font-size:13.5px}.brp .mono,.brp td.mono,.brp b.mono{font-family:inherit!important;font-variant-numeric:tabular-nums;letter-spacing:-.005em}.brp .br-mv td{border-bottom:1px solid #F1F5F4;height:38px}.brp .br-mv thead th{font-size:10.5px!important;letter-spacing:.07em!important;text-transform:uppercase;color:#7C8E8D!important}.brp .br-t td.mono,.brp .br-t th.mono{font-family:inherit!important;font-variant-numeric:tabular-nums;letter-spacing:-.005em}
+.brp .br-t thead th{font-size:10.5px!important;font-weight:700!important;letter-spacing:.07em!important;text-transform:uppercase;color:#7C8E8D!important;background:#FAFCFC!important}
+.brp .br-t tbody tr.br-r td{color:var(--ink);border-bottom:1px solid #F1F5F4;height:42px;vertical-align:middle}
+.brp .br-t tbody tr.br-r td:nth-child(2){color:#B8C5C4!important;font-size:11px}
+.brp .br-t tbody tr.br-r td:nth-child(3){font-weight:650;color:var(--acc);letter-spacing:.01em}
+.brp .br-t tbody tr.br-r td.br-lib{font-weight:500;color:#1F2D2C}
+.brp .br-t tbody tr.br-r td.r{font-weight:550}.brp .br-t td.brp-neg{color:#9A2B1E}
+.brp .br-t tbody tr.br-r{transition:background .12s ease;position:relative}.brp .br-t tbody tr.br-r:hover td{background:var(--tint)}
+.brp .br-t tbody tr.br-r.on td{background:#E9F4F1!important}.brp .br-t tbody tr.br-r.on td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
+.brp .br-t tbody tr.br-r.br-sig td:nth-child(3){box-shadow:none}
+.brp-v{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}.brp-v.up{background:#EAF6EF;color:#1E6B45}.brp-v.dn{background:#FDECEE;color:#A8261A}
+.brp .br-st{border-radius:999px!important;padding:3px 9px 3px 6px!important;font-size:12px!important;font-weight:600!important;border:0!important}
+.brp-g td{padding:0!important;background:#fff!important;border-bottom:1px solid var(--rule)!important;cursor:pointer}
+.brp-gi{display:flex;align-items:center;gap:10px;padding:9px 12px;font-size:13px;border-left:3px solid var(--c);background:linear-gradient(90deg,color-mix(in srgb,var(--c) 7%,#fff),#fff 60%)}
+.brp-gc svg{width:16px;height:16px;fill:none;stroke:#6B7F7E;stroke-width:2;transition:transform .2s}.brp-g.closed .brp-gc svg{transform:rotate(-90deg)}
+.brp-gn{display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:var(--c);color:#fff;font-weight:800;font-size:12px}.brp-gi b{color:var(--ink);font-weight:700}.brp-gi small{color:var(--mut)}
+.brp-gp{width:90px;height:5px;border-radius:9px;background:#E8EFEE;overflow:hidden;margin-left:4px}.brp-gp i{display:block;height:100%;background:var(--c);border-radius:9px}
+.brp-gs{margin-left:18px;display:flex;flex-direction:column;align-items:flex-end;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.1}.brp-gs+.brp-gs{margin-left:22px}.brp-gs small{font-size:10px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.brp tr.brp-hid{display:none}.brp .brs-pg{display:flex!important;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 10px!important;border-top:1px solid var(--rule)}.brp .brs-pg select.in{width:auto!important;height:30px;font-size:12.5px;padding:0 26px 0 10px;border-radius:8px}.brp-gpp{font-size:11px!important}
+.brp-back{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px 0 8px;margin-right:10px;border:1px solid var(--rule);border-radius:999px;background:#fff;color:var(--ink);font-weight:600;font-size:13px;cursor:pointer;transition:background .15s,box-shadow .15s}
+.brp-back:hover{background:var(--tint);box-shadow:0 4px 14px -8px rgba(15,61,62,.45)}.brp-back svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.brp-back kbd{font:600 10.5px system-ui,sans-serif;color:var(--mut);border:1px solid var(--rule);border-radius:6px;padding:1px 5px;background:#FAFCFC}
+body.brx-focus .brp .bx-t [data-act="brxFull"]{display:none!important}
+.brp-exp{position:relative;display:inline-flex}.brp-expb{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--acc);background:var(--acc);color:#fff;font-weight:600;font-size:13px;cursor:pointer}.brp-expb svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.brp-expb svg:last-child{width:14px;transition:transform .2s}.brp-exp.open .brp-expb svg:last-child{transform:rotate(180deg)}
+.brp-pop{display:none;position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:260px;background:#fff;border:1px solid var(--rule);border-radius:14px;padding:8px;box-shadow:0 22px 50px -20px rgba(15,61,62,.45)}.brp-exp.open .brp-pop{display:block;animation:brpPop .16s ease-out}@keyframes brpPop{from{opacity:0;transform:translateY(-4px)}}
+.brp-ph{font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);padding:6px 8px 4px}.brp-pr,.brp-pm{display:flex;flex-wrap:wrap;gap:6px;padding:2px 6px 8px}.brp-pr .btn{flex:1}.brp-pm .wm-chip,.brp-pm .ed-chip{width:100%}
+@media(prefers-reduced-motion:reduce){.brp *{transition:none!important;animation:none!important}}`; document.head.appendChild(css);
+})();
