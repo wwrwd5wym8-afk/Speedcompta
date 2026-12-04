@@ -29,6 +29,8 @@
     } catch (e) { list.textContent = "Mode secours indisponible : " + ((e && e.message) || e); }
   };
   // Démarrage raté : rien d'affiché au bout de 25 s, ou erreur avant que le logiciel ne soit prêt
-  setTimeout(function () { var a = document.getElementById("app"); if (!window.__SC_READY && a && !a.querySelector(".side,.sb,nav")) window.SC_RESCUE(); }, 25000);
-  window.addEventListener("error", function () { if (!window.__SC_READY && Date.now() - started > 3000) setTimeout(function () { if (!window.__SC_READY) window.SC_RESCUE(); }, 4000); });
+  /* version autonome (hors Claude) : pas de copies de sécurité ici, et l'écran de connexion n'est pas une panne */
+  var standalone = !(window.claude && window.claude.use);
+  setTimeout(function () { var a = document.getElementById("app"); if (standalone || (a && a.querySelector("input[type=password],.lx,#lxForm"))) return; if (!window.__SC_READY && a && !a.querySelector(".side,.sb,nav")) window.SC_RESCUE(); }, 25000);
+  window.addEventListener("error", function () { if (standalone) return; if (!window.__SC_READY && Date.now() - started > 3000) setTimeout(function () { if (!window.__SC_READY) window.SC_RESCUE(); }, 4000); });
 })();
