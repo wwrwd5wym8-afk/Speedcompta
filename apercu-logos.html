@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Speedix · aperçu des logos</title><meta name="robots" content="noindex">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#F5F7F8;color:#0F172A}
+.top{background:#fff;border-bottom:1px solid #E5E7EB;padding:14px 28px;display:flex;align-items:center;gap:12px}.top b{color:#0F3D3E;font-size:18px}.tag{font-size:12px;background:#FEF3C7;color:#92400E;padding:3px 10px;border-radius:99px}
+.wrap{max-width:1180px;margin:24px auto;padding:0 20px;display:grid;gap:20px}
+.card{background:#fff;border:1px solid #E5E7EB;border-radius:16px;overflow:hidden}
+.ch{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid #EEF0F2}.ch h2{margin:0;font-size:18px;color:#0F3D3E}.ch p{margin:2px 0 0;font-size:13px;color:#6B7280}
+.flt{display:flex;gap:8px;flex-wrap:wrap}.chip{font-size:12px;border:1px solid #E5E7EB;border-radius:8px;padding:6px 10px;color:#374151;background:#fff}.chip.on{background:#E8F3F1;border-color:#CFE3DF;color:#0F3D3E}
+table{width:100%;border-collapse:collapse;font-size:13.5px}th{font-size:11.5px;text-transform:none;color:#6B7280;font-weight:500;text-align:left;padding:10px 14px;border-bottom:1px solid #EEF0F2;background:#FAFBFB}
+td{padding:11px 14px;border-bottom:1px solid #F1F3F4;vertical-align:middle}tr:last-child td{border-bottom:0}tr:hover td{background:#FAFCFB}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.neg{color:#0F172A}.pos{color:#15803D}
+.who{display:flex;align-items:center;gap:11px;min-width:0}.lg{width:30px;height:30px;border-radius:50%;flex:none;background:#fff;border:1px solid #E5E7EB;display:flex;align-items:center;justify-content:center;overflow:hidden}.lg img{width:20px;height:20px;object-fit:contain}.lg.none{visibility:hidden}
+.nm{font-weight:600}.raw{font-size:12px;color:#9CA3AF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:330px}
+.acc{display:inline-flex;align-items:center;gap:6px;border:1px solid #E5E7EB;border-radius:8px;padding:5px 9px;font-size:12.5px;background:#fff;white-space:nowrap}.ia{font-size:10px;color:#0F766E;background:#E6F4F1;border-radius:6px;padding:1px 6px}
+.st{font-size:11.5px;border-radius:99px;padding:3px 9px;white-space:nowrap}.st.ok{background:#E3F5EC;color:#166534}.st.rv{background:#FEF3C7;color:#92400E}
+.set{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:16px 20px}.set select{border:1px solid #D1D5DB;border-radius:8px;padding:7px 10px;font:inherit}
+.foot{font-size:12px;color:#6B7280;padding:12px 20px;border-top:1px solid #EEF0F2}
+</style></head><body>
+<div class="top"><b>Speedix</b><span class="tag">Aperçu · modèle à valider, non publié dans le logiciel</span></div>
+<div class="wrap">
+<section class="card"><div class="ch"><div><h2>Relevé bancaire importé · 512000 Banque</h2><p>Logos reconnus automatiquement d'après le libellé · sinon aucun logo</p></div><div class="flt"><span class="chip">Période : novembre 2026</span><span class="chip on">À traiter ×</span></div></div>
+<table><thead><tr><th style="width:80px">Date</th><th>Tiers / libellé</th><th class="num">Montant</th><th>Compte proposé</th><th>Statut</th></tr></thead><tbody id="ops"></tbody></table>
+<div class="foot">1–10 sur 248 opérations</div></section>
+<section class="card"><div class="ch"><div><h2>Balance générale · comptes de tiers</h2><p>Le logo suit le tiers reconnu</p></div></div>
+<table><thead><tr><th>Compte</th><th class="num">Débit</th><th class="num">Crédit</th><th class="num">Solde</th></tr></thead><tbody id="bal"></tbody></table></section>
+<section class="card set"><div><b style="color:#0F3D3E">Logos des fournisseurs et organismes</b><div style="font-size:13px;color:#6B7280">Paramètres › relevés, saisie, balance, grand livre</div></div><select><option>Oui</option><option>Non</option></select></section>
+</div>
+<script>
+const L = d => d ? `<span class="lg"><img alt="" src="https://www.google.com/s2/favicons?domain=${d}&sz=64" onerror="this.parentNode.classList.add('none')"></span>` : `<span class="lg none"></span>`;
+const ops = [
+ ["28/11","orange.fr","Orange","PRLV SEPA ORANGE SA FR76 3000 2005 …",-39.99,"626000 · Télécommunications","ok"],
+ ["27/11","edf.fr","EDF","PRLV SEPA EDF CLIENTS PARTICULIERS REF 4471",-84.20,"606100 · Électricité","ok"],
+ ["26/11","amazon.fr","Amazon","CB AMAZON PAYMENTS EU 25/11 LU",-62.50,"606400 · Fournitures","ok"],
+ ["25/11","urssaf.fr","Urssaf","PRLV URSSAF ILE DE FRANCE ECH 11/26",-1240,"431000 · Urssaf","ok"],
+ ["24/11","sncf-connect.com","SNCF Connect","CB SNCF CONNECT 22/11 PARIS",-118,"625100 · Voyages","ok"],
+ ["21/11","totalenergies.fr","TotalEnergies","CB TOTALENERGIES 4521 LYON 20/11",-71.35,"606140 · Carburant","ok"],
+ ["20/11","ovhcloud.com","OVHcloud","PRLV SEPA OVH SAS FACT FR4471923",-14.39,"651000 · Logiciels","ok"],
+ ["18/11","laposte.fr","La Poste","CB LA POSTE 1840 BUREAU 17/11",-9.80,"626100 · Affranchissement","ok"],
+ ["15/11","impots.gouv.fr","DGFiP · Impôts","PRLV DGFIP TVA 10/2026 REF 77401",-2318,"445510 · TVA à décaisser","ok"],
+ ["12/11","","VIR 0034 REF 88291 DUPONT","Libellé non reconnu : pas de logo",2400,"411000 · Clients","rv"]];
+const f = n => n.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2});
+document.getElementById("ops").innerHTML = ops.map(o=>`<tr><td>${o[0]}</td><td><div class="who">${L(o[1])}<div style="min-width:0"><div class="nm">${o[2]}</div><div class="raw">${o[3]}</div></div></div></td><td class="num ${o[4]<0?"neg":"pos"}">${o[4]<0?"−":"+"}${f(Math.abs(o[4]))} €</td><td><span class="acc">${o[5]}${o[1]?' <span class="ia">auto</span>':""}</span></td><td><span class="st ${o[6]}">${o[6]==="ok"?"Prêt à valider":"À vérifier"}</span></td></tr>`).join("");
+const bal = [["orange.fr","401ORANGE · Orange",479.88,479.88],["edf.fr","401EDF · EDF",1010.40,1094.60],["ovhcloud.com","401OVH · OVHcloud",172.68,172.68],["urssaf.fr","431000 · Urssaf",13640,14880],["impots.gouv.fr","445510 · TVA à décaisser",25110,27428],["","411DUPONT · Dupont SARL",2400,2400]];
+document.getElementById("bal").innerHTML = bal.map(b=>{const s=b[2]-b[3];return `<tr><td><div class="who">${L(b[0])}<span class="nm">${b[1]}</span></div></td><td class="num">${f(b[2])}</td><td class="num">${f(b[3])}</td><td class="num">${s?f(s):"0,00"}</td></tr>`}).join("");
+</script></body></html>
