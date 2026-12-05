@@ -12,7 +12,7 @@
   if (typeof ABO_MODS === "undefined" || typeof aboOK !== "function") return;
   /* ---------- 3. rattachement de tous les écrans à un module ---------- */
   if (!ABO_MODS.some(m => m.k === "ohada")) ABO_MODS.push({ k: "ohada", lib: "Comptabilité et juridique OHADA", desc: "Plan SYSCOHADA, TVA, états financiers et actes OHADA", ico: "doc", v: [] });
-  const EXTRA = { agee: "compta", analy: "rap", empRecap: "immo", payFou: "fou", expHist: "rap", numFac: "cli", auxCli: "cli", auxFou: "fou", tftFr: "rap", grilleCfg: "compta", pubs: "rap", liasseEd: "rap", liasseApc: "rap", pubSit: "rap", fg2067: "fisc", ctlCalc: "clo", prvBin: "compta", bkHist: "bq", ecf: "fisc",
+  const EXTRA = { cptDet: "compta", agee: "compta", analy: "rap", empRecap: "immo", payFou: "fou", expHist: "rap", numFac: "cli", auxCli: "cli", auxFou: "fou", tftFr: "rap", grilleCfg: "compta", pubs: "rap", liasseEd: "rap", liasseApc: "rap", pubSit: "rap", fg2067: "fisc", ctlCalc: "clo", prvBin: "compta", bkHist: "bq", ecf: "fisc",
     cnsAlert: "finance", finPrev: "finance", cnsDash: "finance", rdxCns: "finance", rdxEval: "finance", cjHub: "finance", cjForme: "finance", cjCrea: "finance", cjEvt: "finance", cjTpl: "finance", cjTrans: "finance", finStrat: "finance",
     rdxPp: "pp", rapGest: "juridique", rdxCdg: "cdg", rdxPat: "pat", equipe: "equipe" };
   try { NAV2.forEach(n => { if (n[0] === "ohc" || n[0] === "ohj") (n[2] || []).forEach(v => { EXTRA[v] ||= "ohada"; }); }); } catch (e) { }
