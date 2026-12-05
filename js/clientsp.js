@@ -58,12 +58,12 @@ async function csMove(l, ids) { await csLoadMap(); let E0 = CS.map.lic[l.id]; le
     INDEX.dossiers = (INDEX.dossiers || []).filter(x => !moved.some(m => m.id === x.id)); if (moved.some(m => m.id === INDEX.current)) INDEX.current = (INDEX.dossiers[0] || {}).id || null;
     try { await Store.setIndex(INDEX); } catch (e) { } }
   return { h: T.h, moved }; }
-async function csEnter(l) { await csLoadMap(); const E0 = CS.map.lic[l.id]; if (!E0) { toast("Aucune société n'est encore placée dans l'espace de ce client."); return; }
+async function csEnter(l, view) { await csLoadMap(); const E0 = CS.map.lic[l.id]; if (!E0) { toast("Aucune société n'est encore placée dans l'espace de ce client."); return; }
   try { await Store.flush(); } catch (e) { } const T = await eqDerive(E0.secret); EQ.keys[T.h] = T.key;
   const s = await Store.db.doc(T.base + "/index").get(); const ix = s.exists ? plain(s.data()) : null; if (!ix || !(ix.dossiers || []).length) { toast("L'espace de ce client est vide."); return; }
   Store.asTeam = { base: T.base }; const id = ix.current || ix.dossiers[0].id; let r = null; try { r = await withTO(Store.loadDossier(id), 15000, null); } catch (e) { }
   if (!r || !r.meta) { Store.asTeam = null; toast("Impossible d'ouvrir la société de ce client."); return; }
-  UI.asClient = { uid: l.uid || "", name: l.client || "", soc: r.meta.nom }; INDEX = ix; INDEX.current = id; setDossier(r.meta, r.ecr); UI.view = "dashboard"; UI.modal = null; render();
+  UI.asClient = { uid: l.uid || "", name: l.client || "", soc: r.meta.nom }; INDEX = ix; INDEX.current = id; setDossier(r.meta, r.ecr); UI.view = view || "dashboard"; UI.modal = null; render();
   toast("Vous êtes dans la société de " + (l.client || r.meta.nom) + " : vos modifications sont enregistrées dans son espace."); }
 
 /* ---------- fenêtres « accès client » : choix de la société ---------- */
@@ -92,10 +92,14 @@ licMessage = function (l, code) { const E0 = CS.map && CS.map.lic[l.id]; if (!E0
   const V = venteCfg(); const o = V.offres.find(x => x.id === l.offre) || {}; const nom = (CONFIG.branding && CONFIG.branding.nom) || "Speedix"; const c = csCode(E0.secret); const url = csAppUrl();
   return { sujet: "Votre espace " + nom + " est prêt", corps: `Bonjour${l.client ? " " + l.client : ""},\n\nVotre espace ${nom} est prêt, avec votre société déjà créée (offre ${o.nom || l.offre}${l.expire ? ", valable jusqu'au " + frDate(l.expire) : ""}).\n\n1. Ouvrez ${nom} : ${url || "[lien du logiciel]"}\n2. Connectez-vous (compte gratuit, 1 minute).\n3. Dans « J'ai un code d'activation », collez votre code d'accès :\n\n   ${c}\n\nVous arrivez directement dans votre société. Ce code est personnel : ne le partagez pas.\n\nBien cordialement,\n${V.societe || nom}${V.email ? "\n" + V.email : ""}${V.tel ? "\n" + V.tel : ""}` }; };
 /* liste des accès : ouvrir la société du client, liaison automatique des comptes */
-Object.assign(LICACT, { csOpen: el => { const l = licList().find(x => x.id === el.dataset.id); if (l) csEnter(l); } });
+Object.assign(LICACT, { csOpen: el => { const l = licList().find(x => x.id === el.dataset.id); if (l) csEnter(l, el.dataset.v); } });
 const _csLicV = VIEWS.licences;
 VIEWS.licences = function () { if (isAdmin() && csOK() && !CS.map && !CS.loading) { CS.loading = true; csLoadMap().then(() => { CS.loading = false; if (UI.view === "licences") render(); }); }
-  const h = _csLicV.apply(this, arguments); return h.replace(/(<button class="btn sm" data-act="licMsg" data-id="([^"]+)">)/g, (m, a, id) => { const l = licList().find(x => x.id === id); return (l && l.esp ? `<button class="btn sm pri" data-act="csOpen" data-id="${esc(id)}">Ouvrir sa société</button>` : "") + a; }); };
+  let h = _csLicV.apply(this, arguments); const L = isAdmin() && window.scHubOn() ? licList().filter(l => l.esp) : [];
+  if (L.length && h.indexOf("cl-hub") < 0) { const V = venteCfg(); const card = `<section class="card cl-hub" style="margin:0 0 16px;padding:16px;border:1px solid #CFE3DF;background:linear-gradient(180deg,#F4FAF8,#fff)"><b>📒 Comptabilités de vos clients</b><div class="small muted" style="margin-bottom:10px">Ouvrez leur comptabilité depuis votre espace éditeur : vos modifications sont enregistrées directement dans leur espace.</div>
+    <div style="display:grid;gap:8px">${L.map(l => { const o = V.offres.find(x => x.id === l.offre) || {}; return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid #E5E7EB;border-radius:12px;background:#fff"><div><b>${esc(l.client || l.email || "Client")}</b> <span class="small muted">${l.statut === "suspendu" ? "· suspendu" : l.uid ? "· connecté" : "· invitation envoyée"}${o.nom ? " · " + esc(o.nom) : ""}</span></div><div style="display:flex;gap:6px"><button class="btn sm pri" data-act="csOpen" data-id="${esc(l.id)}" data-v="compta">Ouvrir sa comptabilité</button><button class="btn sm" data-act="csOpen" data-id="${esc(l.id)}">Tableau de bord</button></div></div>`; }).join("")}</div></section>`;
+    const k = h.indexOf('<div class="topbar"'); if (k < 0) h = card + h; else { const re = /<\/?div\b/g; re.lastIndex = k; let d = 0, m; while ((m = re.exec(h))) { d += m[0] === "<div" ? 1 : -1; if (d === 0) { const e = h.indexOf(">", m.index) + 1; h = h.slice(0, e) + card + h.slice(e); break; } } } }
+  return h.replace(/(<button class="btn sm" data-act="licMsg" data-id="([^"]+)">)/g, (m, a, id) => { const l = licList().find(x => x.id === id); return (l && l.esp ? `<button class="btn sm pri" data-act="csOpen" data-id="${esc(id)}">Ouvrir sa société</button>` : "") + a; }); };
 const _csSync = licSync;
 licSync = async function () { await _csSync.apply(this, arguments); const st = UI.sub.lic; if (!st || !st.reg || !csOK()) return; const L = deep(licList()); let ch = false;
   for (const u of st.reg) { const lr = u.licence; if (!lr || !lr.esp) continue; const l = L.find(x => x.esp === lr.esp); if (!l) continue; if (!l.uid) { l.uid = u.id; l.nomCompte = u.name || ""; ch = true; }
