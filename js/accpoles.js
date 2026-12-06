@@ -26,7 +26,7 @@ function acpOn() { try { return localStorage.getItem("sc:acp") !== "0"; } catch 
 function acpPoles() { const c = acpCfg(); const o = c.ovr || {}; const L = ACP_DEF.map((p, i) => Object.assign({}, p, o[p.k] || {}, { i: (o[p.k] && o[p.k].ord != null) ? o[p.k].ord : i })).concat((c.add || []).map((p, i) => Object.assign({ ic: "📁", mods: [], v: "dashboard", i: 100 + i }, p)));
   return L.filter(p => !p.off).sort((a, b) => a.i - b.i).filter(p => !p.mods.length || p.mods.some(m => typeof ABO_KEYS === "undefined" || ABO_KEYS.includes(m) || m === "ohada")); }
 const acpEd = () => typeof isAdmin === "function" && isAdmin() && !UI._aboPrev;
-function acpLicMods(l) { if (Array.isArray(l.modules) && l.modules.length) return l.modules; const o = typeof aboOffer === "function" ? aboOffer(l.offre) : null; if (o && Array.isArray(o.modules) && o.modules.length) return o.modules; return (typeof ABO_SUGG !== "undefined" && ABO_SUGG[l.offre]) || (typeof ABO_KEYS !== "undefined" ? ABO_KEYS : []); }
+function acpLicMods(l) { if (Array.isArray(l.modules) && l.modules.length) return l.modules; const o = typeof aboOffer === "function" ? aboOffer(l.offre) : null; if (o && Array.isArray(o.modules) && o.modules.length) return o.modules; if (o && o.modules === "all") return typeof ABO_KEYS !== "undefined" ? ABO_KEYS : []; return (typeof ABO_SUGG !== "undefined" && ABO_SUGG[l.offre]) || (typeof ABO_KEYS !== "undefined" ? ABO_KEYS : []); }
 function acpDosPoles(d) { if (Array.isArray(d.poles)) return d.poles; const s = d.sum || {}; const P = ["compta"]; if (s.regTVA || s.isIS) P.push("fisc"); return P; }
 const acpHas = (mods, p) => p.mods.some(m => mods.includes(m));
 /* les sociétés d'un pôle */

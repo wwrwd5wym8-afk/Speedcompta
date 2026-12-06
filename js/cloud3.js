@@ -15,7 +15,7 @@ if (window.SC_CLOUD_ON) (function () {
   st.textContent = `.sc-cli ${NO.split(",").join(",.sc-cli ")}{display:none!important}.sc-cli .banner [data-v=dossiers]{display:none!important}
   .cl-wait{max-width:520px;margin:12vh auto;padding:32px;background:#fff;border:1px solid #E3E8E8;border-radius:16px;text-align:center;font-family:inherit}
   .cl-wait img{width:64px;height:64px;border-radius:14px}.cl-wait h1{font-size:22px;margin:14px 0 8px;color:#0F3D3E}.cl-wait p{color:#4A5B5B;line-height:1.6}
-  .lic-soc{font-size:12px;color:#13585A;margin-bottom:6px}`;
+  .lic-soc{font-size:12px;color:#13585A;margin-bottom:4px}.lic-sts{margin-bottom:6px}.lic-st{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px}.lic-st.ok{background:#E7F5EE;color:#166534}.lic-st.w{background:#FFF7E0;color:#8A5A00}`;
   document.head.appendChild(st);
   const _rn = renderNow; renderNow = function () { document.documentElement.classList.toggle("sc-cli", cli()); return _rn.apply(this, arguments); };
   const _wel = welHTML;
@@ -49,16 +49,24 @@ if (window.SC_CLOUD_ON) (function () {
     return h; };
 
   /* ---------- liste des accès : la société de chaque client ---------- */
-  const NM = {}; let nmT = 0;
+  const NM = {}, NI = {}; let nmT = 0; window.SC_CLI_INFO = uid => NI[uid] || null;
   async function loadNames() { if (!isAdmin() || loadNames.busy) return; const miss = licList().some(l => l.uid && !NM[l.uid]); if (!miss && Date.now() - nmT < 20000) return; loadNames.busy = true; setTimeout(() => loadNames.busy = false, 3000); nmT = Date.now(); let ch = false;
-    for (const l of licList()) { if (!l.uid) continue; try { const s = await Store.db.doc("data/users/" + l.uid + "/index").get(); const n = s.exists ? ((plain(s.data()).dossiers) || []).map(x => x.nom).filter(Boolean) : [];
-      if (JSON.stringify(NM[l.uid] || []) !== JSON.stringify(n)) { NM[l.uid] = n; ch = true; } } catch (e) { } }
+    for (const l of licList()) { if (!l.uid) continue; try { const s = await Store.db.doc("data/users/" + l.uid + "/index").get(); const ix = s.exists ? plain(s.data()) : {}; const n = (ix.dossiers || []).map(x => x.nom).filter(Boolean);
+      if (JSON.stringify(NM[l.uid] || []) !== JSON.stringify(n)) { NM[l.uid] = n; ch = true; }
+      /* fiche société du client (complétée à sa première connexion) et date de première connexion */
+      let inf = { n: n.length }; const cur = ix.current || ((ix.dossiers || [])[0] || {}).id; if (cur) { try { const m = await Store.db.doc("data/users/" + l.uid + "/d_" + cur).get(); const d = m.exists ? plain(m.data()) : {}; inf = { n: n.length, ok: !!((d.onb && d.onb.ok) || (d.siren && d.adresse && d.dirigeant)), le: (d.onb && d.onb.le) || "", siren: d.siren || "", ville: d.ville || "", dir: d.dirigeant || "" }; } catch (e) { } }
+      try { const v = await Store.db.doc("invites/" + low(l.email)).get(); if (v.exists) { const x = plain(v.data()); inf.claimed = x.claimed || ""; } } catch (e) { }
+      if (JSON.stringify(NI[l.uid] || {}) !== JSON.stringify(inf)) { NI[l.uid] = inf; ch = true; } } catch (e) { } }
     if (ch && UI.view === "licences" && !UI.modal) render(); }
   const _vl = VIEWS.licences;
-  VIEWS.licences = function () { loadNames(); const own = {}; ((INDEX && INDEX.dossiers) || []).forEach(d => own[d.id] = d.nom);
-    return _vl.apply(this, arguments).replace(/(<td[^>]*>)((?:<button class="btn sm pri" data-act="clOpen"[^>]*>[^<]*<\/button>)?<button class="btn sm" data-act="licMsg" data-id="([^"]+)">)/g, (m, td, rest, id) => {
+  /* serveur : la fonction de première connexion est-elle installée ? (vérifié une fois par session) */
+  let FIRST = null; async function chkFirst() { if (FIRST !== null || chkFirst.busy) return; chkFirst.busy = true; try { const C = window.SC_CLOUD; const r = await fetch(C.url.replace(/\/+$/, "") + "/rest/v1/rpc/sc_first_login", { method: "POST", headers: { apikey: C.key, Authorization: "Bearer " + C.key, "Content-Type": "application/json" }, body: JSON.stringify({ p_email: "test@invalid.local", p_code: "X", p_new: "x" }) }); let j = null; try { j = await r.json(); } catch (e) { } FIRST = !(r.status === 404 || /Could not find the function|schema cache/i.test((j && j.message) || "")); } catch (e) { FIRST = true; } chkFirst.busy = false; if (!FIRST && UI.view === "licences" && !UI.modal) render(); }
+  VIEWS.licences = function () { loadNames(); if (isAdmin()) chkFirst(); const own = {}; ((INDEX && INDEX.dossiers) || []).forEach(d => own[d.id] = d.nom);
+    const warn = isAdmin() && FIRST === false ? `<div class="banner" style="margin:0 0 14px;border-color:#F6DFA0;background:#FFF9E8;color:#7A4E00"><b>⚠ Une étape d'installation reste à faire sur votre serveur.</b> Tant qu'elle n'est pas faite, la première connexion de vos clients dépend de l'envoi d'e-mails par Supabase et peut échouer. Lancez une fois le script « Sécurité de connexion » (1 minute) : <a class="lnk" data-act="go" data-v="connMail">Connexion et e-mails ›</a></div>` : "";
+    return warn + _vl.apply(this, arguments).replace(/(<td[^>]*>)((?:<button class="btn sm pri" data-act="clOpen"[^>]*>[^<]*<\/button>)?<button class="btn sm" data-act="licMsg" data-id="([^"]+)">)/g, (m, td, rest, id) => {
       const l = licList().find(x => x.id === id) || {}; const n = l.uid ? (NM[l.uid] || []) : (l.dossiers || []).map(x => own[x]).filter(Boolean);
-      return td + `<div class="lic-soc">🏢 ${n.length ? n.map(esc).join(", ") : '<span class="muted">aucune société</span>'}</div>` + rest; }); };
+      const I = l.uid ? NI[l.uid] : null; const st = !l.uid ? `<span class="lic-st w">✉ invitation envoyée · pas encore connecté</span>` : !I ? "" : I.ok ? `<span class="lic-st ok">✓ fiche société complétée${I.le ? " le " + frDate(String(I.le).slice(0, 10)) : ""}${I.siren ? " · SIREN " + esc(I.siren) : ""}${I.dir ? " · " + esc(I.dir) : ""}</span>` : `<span class="lic-st w">⏳ connecté · fiche société à compléter par le client</span>`;
+      return td + `<div class="lic-soc">🏢 ${n.length ? n.map(esc).join(", ") : '<span class="muted">aucune société</span>'}${I && I.claimed ? ` <span class="muted">· 1re connexion le ${frDate(String(I.claimed).slice(0, 10))}</span>` : ""}</div>${st ? `<div class="lic-sts">${st}</div>` : ""}` + rest; }); };
 
 
   /* ---------- la société du client doit être cochée ; ajout d'une société à un client déjà connecté ---------- */

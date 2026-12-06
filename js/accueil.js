@@ -6,7 +6,12 @@ scSetFavicon();
 function scIconPNG(size = 512) { return new Promise((res, rej) => { const img = new Image(); img.onload = () => { const c = document.createElement("canvas"); c.width = c.height = size; c.getContext("2d").drawImage(img, 0, 0, size, size); c.toBlob(b => b ? b.arrayBuffer().then(a => res(new Uint8Array(a))) : rej(new Error("png")), "image/png"); }; img.onerror = rej; img.src = scIconURL(); }); }
 
 /* lien à envoyer aux clients : lien court (votre domaine) sinon lien direct du logiciel */
-const scClientLink = () => { const s = venteCfg().site || {}; return (s.lien || "").trim() || s.appUrl || ""; };
+/* lien envoyé aux clients : sur le site autonome, l'adresse de CE site (là où leur compte est créé),
+   sauf adresse personnalisée saisie par l'éditeur ; jamais un lien claude.ai, où le compte du client n'existe pas */
+const scSiteUrl = () => { try { return location.protocol.startsWith("http") ? location.origin + location.pathname.replace(/[^/]*$/, "") : ""; } catch (e) { return ""; } };
+const scClientLink = () => { const s = venteCfg().site || {}; const own = (s.lien || "").trim();
+  if (window.SC_CLOUD_ON) { const ok = own && /^https?:\/\//i.test(own) && !/claude\.ai\//i.test(own); return ok ? own : scSiteUrl(); }
+  return own || s.appUrl || ""; };
 
 /* ---------- Écran d'accueil d'un nouveau client ---------- */
 function welHTML() {

@@ -72,7 +72,7 @@
 
   /* ---------- 1. aperçu client fidèle ---------- */
   const enter = id => { const o = aboOffer(id); if (!o) return; if (!UI._ofcSave) UI._ofcSave = { access: UI.access, owner: UI.isOwner, view: UI.view };
-    UI.access = { role: "client", statut: "actif", offre: o.id, offres: [o.id], modules: Array.isArray(o.modules) ? o.modules.slice() : null, apercu: true }; if (!Array.isArray(o.modules)) delete UI.access.modules; UI.isOwner = false; UI._aboPrev = o.id; };
+    UI.access = { role: "client", statut: "actif", offre: o.id, offres: [o.id], modules: Array.isArray(offMods(o)) ? offMods(o).slice() : null, apercu: true }; if (!Array.isArray(offMods(o))) delete UI.access.modules; UI.isOwner = false; UI._aboPrev = o.id; };
   const leave = () => { const s = UI._ofcSave; UI._aboPrev = null; if (s) { UI.access = s.access; UI.isOwner = s.owner; } UI._ofcSave = null; };
   ACT.aboPrev = el => { if (UI.modal) closeModal(); enter(el.dataset.o); flags(); go("dashboard"); toast("Aperçu client : vous voyez exactement ce que voit un client de l'offre « " + ((aboOffer(el.dataset.o) || {}).nom || "") + " »."); };
   ACT.aboPrevExit = () => { leave(); flags(); go("abonnement"); toast("Retour à l'espace éditeur."); };

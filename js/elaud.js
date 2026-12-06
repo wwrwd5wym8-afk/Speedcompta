@@ -10,7 +10,7 @@ const EL_EDV = new Set(["portef", "monCab", "logosEd", "licences", "majRel", "ac
 const EL_EDI = new Set(["ofc1", "dr1", "rel1", "cla1", "lge1", "pf1", "cab1"]);
 const elEdOnly = l => EL_EDI.has(l.id) || EL_EDV.has(l.view);
 const elAudOn = () => !(typeof CONFIG === "object" && CONFIG.elAud === "0");
-function elOffMods(id) { const o = typeof aboOffer === "function" ? aboOffer(id) : null; if (o && Array.isArray(o.modules) && o.modules.length) return o.modules; return (typeof ABO_SUGG !== "undefined" && ABO_SUGG[id]) || null; }
+function elOffMods(id) { const o = typeof aboOffer === "function" ? aboOffer(id) : null; if (o && Array.isArray(o.modules) && o.modules.length) return o.modules; if (o && o.modules === "all") return null; return (typeof ABO_SUGG !== "undefined" && ABO_SUGG[id]) || null; }
 function elAud() { const ed = typeof isAdmin === "function" && isAdmin() && !UI._aboPrev; const st = UI.sub.el || {};
   if (ed) { if (st.edit) return { all: 1 }; if (st.aud === "cli") return { mods: elOffMods(st.audOff || ((venteCfg().offres || [])[0] || {}).id) || [] }; if (st.aud === "ed") return { ed: 1 }; return { all: 1 }; }
   if (!elAudOn()) return { all: 1 }; return { mods: elCliMods() }; }

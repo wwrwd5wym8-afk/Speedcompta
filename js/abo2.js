@@ -61,7 +61,7 @@ Object.assign(ABOACT, {
   aboTabAll: el => { const d = UI.modal.d; const keys = aboTabsOf(el.dataset.k).map(x => x.key); d.tabsOff = (d.tabsOff || []).filter(k => !keys.includes(k)); if (el.dataset.on !== "1") d.tabsOff.push(...keys); render(); },
   aboSave: async () => { const M = UI.modal; const mods = ABO_KEYS.filter(k => M.d.modules.includes(k)); const all = mods.length === ABO_KEYS.length;
     const valid = new Set(mods.flatMap(k => aboTabsOf(k).map(x => x.key))); const tabsOff = (M.d.tabsOff || []).filter(k => valid.has(k));
-    try { await aboPublishOffers(b => { const o = b.offres.find(x => x.id === M.id); if (o) { if (all) delete o.modules; else o.modules = mods; if (tabsOff.length) o.tabsOff = tabsOff; else delete o.tabsOff; } b.lockShow = !!M.d.lockShow; }, "Modules et onglets de l'offre " + M.id);
+    try { await aboPublishOffers(b => { const o = b.offres.find(x => x.id === M.id); if (o) { if (all) o.modules = "all"; else o.modules = mods; if (tabsOff.length) o.tabsOff = tabsOff; else delete o.tabsOff; } b.lockShow = !!M.d.lockShow; }, "Modules et onglets de l'offre " + M.id);
       if (UI.cfg && UI.cfg.vente && Array.isArray(UI.cfg.vente.offres)) { const o = UI.cfg.vente.offres.find(x => x.id === M.id); if (o) { if (tabsOff.length) o.tabsOff = tabsOff.slice(); else delete o.tabsOff; } }
       if (typeof licSync === "function") { try { await licSync(); } catch (e) { } } closeModal(); toast("Modules et onglets de l'offre enregistrés et appliqués à ses clients ✓"); } catch (e) { toast("Enregistrement impossible : " + ((e && e.code) || e.message || e)); } render(); }
 });

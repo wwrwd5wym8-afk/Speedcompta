@@ -37,8 +37,12 @@
     async recover(email) { return this.call("recover", { email, redirect_to: location.href.split("#")[0] }); },
     async setPassword(at, password) { return this.call("user", { password }, "PUT", at); },
     /* sans e-mail : nouveau mot de passe avec le code d'accès SC-… donné par le cabinet (fonction sc_reset_password de la base) */
-    async resetWithCode(email, code, password) { const r = await fetch(URL0 + "/rest/v1/rpc/sc_reset_password", { method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" }, body: JSON.stringify({ p_email: email, p_code: code, p_new: password }) });
-      let j = null; try { j = await r.json(); } catch (e) { } if (!r.ok) { const m = (j && (j.message || j.hint || j.error)) || ("Erreur " + r.status); const e = new Error(r.status === 404 || /Could not find the function|schema cache/i.test(m) ? "SC_NO_RPC" : m); e.status = r.status; throw e; } return j; },
+    async rpcAnon(fn, body) { const r = await fetch(URL0 + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      let j = null; try { j = await r.json(); } catch (e) { } if (!r.ok) { const m = (j && (j.message || j.hint || j.error)) || ("Erreur " + r.status); const e = new Error(r.status === 404 || /Could not find the function|schema cache/i.test(m) ? "SC_NO_RPC" : m); e.status = r.status; throw e; }
+      if (typeof j === "string" && /^SC_[A-Z_]+$/.test(j)) throw new Error(j); return j; },
+    async resetWithCode(email, code, password) { return this.rpcAnon("sc_reset_password", { p_email: email, p_code: code, p_new: password }); },
+    /* première connexion d'un client invité : e-mail + code + mot de passe choisi (compte créé côté serveur, adresse validée d'office) */
+    async firstLogin(email, code, password) { return this.rpcAnon("sc_first_login", { p_email: email, p_code: code, p_new: password }); },
     async logout() { try { const t = this.s && this.s.at; if (t) await this.call("logout", null, "POST", t); } catch (e) { } this.save(null); }
   };
   window.SC_AUTH = Auth;
@@ -78,8 +82,11 @@
     if (/already registered|already been registered|User already exists/i.test(m)) return "Un compte existe déjà avec cette adresse : connectez-vous.";
     if (/Password should be|at least|weak/i.test(m)) return "Mot de passe trop faible : 10 caractères minimum, avec lettres et chiffres.";
     if (/SC_LOCKED/.test(m)) return "Trop d'essais avec ce code : réessayez dans 15 minutes, ou demandez un nouveau code à votre cabinet.";
-    if (/SC_NO_ACCOUNT/.test(m)) return "Aucun compte n'est encore créé pour cette adresse : revenez à la connexion et saisissez votre code d'accès comme mot de passe.";
+    if (/SC_NO_ACCOUNT/.test(m)) return "Aucun compte n'est encore créé pour cette adresse : utilisez « Première connexion » avec votre code d'accès.";
     if (/SC_WEAK/.test(m)) return "Mot de passe trop faible : 10 caractères minimum, avec lettres et chiffres.";
+    if (/SC_SERVER_SETUP/.test(m)) return "L'activation n'est pas encore possible : votre cabinet doit terminer un réglage de son serveur (2 minutes). Prévenez-le, puis réessayez avec le même code.";
+    if (/SC_SUSPENDED/.test(m)) return "Votre accès est suspendu : contactez votre cabinet.";
+    if (/SC_TAKEN/.test(m)) return "Cette invitation est déjà utilisée par un autre compte : contactez votre cabinet (bouton « Réinitialiser l'accès »).";
     if (/SC_IS_EDITOR/.test(m)) return "Compte éditeur : utilisez le lien par e-mail (ou la procédure de secours de votre tableau Supabase).";
     if (/SC_NO_RPC/.test(m)) return "La réinitialisation par code n'est pas encore activée sur ce serveur : demandez à votre cabinet de l'installer (Paramètres › Connexion et e-mails), ou utilisez le lien par e-mail.";
     if (/not authorized|Email address .* not authorized/i.test(m)) return "Le serveur ne peut pas encore envoyer d'e-mail à cette adresse. Utilisez plutôt « Avec mon code d'accès », ou contactez votre cabinet.";
@@ -240,7 +247,7 @@
         ${R.length ? `<div class="lx-rec"><small>Continuer avec</small>${R.map(r => `<button type="button" class="lx-acc" data-acc="${lxE(r)}"><span class="lx-av">${lxE(r.charAt(0).toUpperCase())}</span><span class="e">${lxE(r)}</span><span class="x" data-accx="${lxE(r)}" title="Retirer ce compte de cet appareil" role="button" aria-label="Retirer">×</span></button>`).join("")}</div><div class="lx-or">ou avec une autre adresse</div>` : ""}
         <label class="lx-f ${msg && !ok ? "bad" : ""}"><span>E-mail</span><input id="clEmail" type="email" autocomplete="${acU}" data-lpignore="true" data-1p-ignore inputmode="email" placeholder="nom@societe.fr" value="${lxRem() ? lxE(em) : ""}"></label>${M}
         ${remChk}${keepChk}<button class="lx-btn" type="submit">Continuer</button></form>`;
-      foot = `<div>Première connexion avec votre code ?<a data-go="signup">Créer mon mot de passe</a></div>`;
+      foot = `<div>Première connexion ? Vous avez reçu un code d'accès SC-…<a data-go="signup">Activer mon accès</a></div>`;
     } else if (mode === "pass") {
       body = `<h1>Connectez-vous</h1><div class="lx-who"><span class="lx-av">${lxE(ini)}</span><b>${lxE(em)}</b><button type="button" class="lx-link" data-go="login">Changer de compte</button></div><form class="lx-card" id="clForm" novalidate>
         ${lxRem() ? `<input type="email" autocomplete="username" value="${lxE(em)}" style="display:none" aria-hidden="true" tabindex="-1">` : ""}
@@ -266,17 +273,17 @@
         ${LX.enrollT !== "totp" && !(E && E.type === "phone") ? "" : `<div class="lx-otp ${msg && !ok ? "bad" : ""}" id="lxOtp">${[0, 1, 2, 3, 4, 5].map(i => `<input inputmode="numeric" pattern="[0-9]*" maxlength="6" aria-label="Chiffre ${i + 1}" ${i === 0 ? 'autocomplete="one-time-code"' : 'autocomplete="off"'}>`).join("")}</div>`}${M}
         <button class="lx-btn" type="submit" ${E || LX.enrollT !== "totp" ? "" : "disabled"}>${LX.enrollT !== "totp" && !(E && E.type === "phone") ? "Recevoir le code par SMS" : "Activer et continuer"}</button><button type="button" class="lx-link lx-back" data-go="out">Retourner</button></form>`;
     } else {
-      const T = { signup: ["Première connexion", "Créer mon mot de passe", "Utilisez l'adresse e-mail à laquelle votre cabinet vous a invité, puis choisissez votre mot de passe."], recover: ["Mot de passe oublié", "Recevoir le lien par e-mail", "Deux façons de choisir un nouveau mot de passe : un lien par e-mail, ou tout de suite avec le code d'accès SC-… reçu de votre cabinet."], rcode: ["Mot de passe oublié", "Enregistrer et me connecter", "Saisissez votre e-mail, le code d'accès SC-… reçu de votre cabinet, puis votre nouveau mot de passe. Aucun e-mail n'est nécessaire."], sent: ["Vérifiez votre boîte mail", "Renvoyer le lien", "Si un compte existe pour cette adresse, un lien vient de vous être envoyé. Il est valable 1 heure."], reset: ["Nouveau mot de passe", "Enregistrer", "Choisissez un mot de passe d'au moins 10 caractères, avec lettres et chiffres."] }[mode] || ["Connexion", "Continuer", ""];
-      const pw2 = mode === "signup" || mode === "reset" || mode === "rcode";
+      const T = { signup: ["Première connexion", "Activer mon accès", "Saisissez l'adresse e-mail à laquelle votre cabinet vous a écrit et le code d'accès SC-… reçu, puis choisissez votre mot de passe personnel."], newpw: ["Choisissez votre mot de passe", "Enregistrer et continuer", "Pour votre sécurité, remplacez le code d'accès reçu par un mot de passe personnel. Le code reste utile pour récupérer votre accès en cas d'oubli."], recover: ["Mot de passe oublié", "Recevoir le lien par e-mail", "Deux façons de choisir un nouveau mot de passe : un lien par e-mail, ou tout de suite avec le code d'accès SC-… reçu de votre cabinet."], rcode: ["Mot de passe oublié", "Enregistrer et me connecter", "Saisissez votre e-mail, le code d'accès SC-… reçu de votre cabinet, puis votre nouveau mot de passe. Aucun e-mail n'est nécessaire."], sent: ["Vérifiez votre boîte mail", "Renvoyer le lien", "Si un compte existe pour cette adresse, un lien vient de vous être envoyé. Il est valable 1 heure."], reset: ["Nouveau mot de passe", "Enregistrer", "Choisissez un mot de passe d'au moins 10 caractères, avec lettres et chiffres."] }[mode] || ["Connexion", "Continuer", ""];
+      const pw2 = mode === "signup" || mode === "reset" || mode === "rcode" || mode === "newpw";
       const seg = mode === "recover" || mode === "rcode" ? `<div class="lx-seg"><button type="button" class="${mode === "recover" ? "on" : ""}" data-go="recover">✉ Par e-mail</button><button type="button" class="${mode === "rcode" ? "on" : ""}" data-go="rcode">🔑 Avec mon code d'accès</button></div>` : "";
       const sentBox = mode === "sent" ? `<div class="lx-sent"><div class="lx-sent-i">📬</div><b>${lxE(em)}</b><ul><li>Ouvrez l'e-mail « Réinitialisation du mot de passe » et cliquez sur le bouton.</li><li>Rien reçu après 2 minutes ? Regardez dans les <b>courriers indésirables</b> (spams, promotions).</li><li>Toujours rien ? Utilisez <a data-go="rcode">votre code d'accès</a> : c'est immédiat.</li></ul></div>` : "";
       body = `<h1>${T[0]}</h1><p class="lx-sub">${T[2]}</p><form class="lx-card" id="clForm" novalidate>${seg}${sentBox}
-        ${mode !== "reset" ? `<label class="lx-f" ${mode === "sent" ? 'style="display:none"' : ""}><span>E-mail</span><input id="clEmail" type="email" autocomplete="username" inputmode="email" placeholder="nom@societe.fr" value="${lxE(em)}"></label>` : ""}
-        ${mode === "rcode" ? `<label class="lx-f"><span>Code d'accès reçu du cabinet</span><input id="clCode" class="lx-mono" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="SC-XXX-XXXX-XXXX"></label>` : ""}
+        ${mode === "newpw" ? `<div class="lx-who"><span class="lx-av">${lxE((em || "?").charAt(0).toUpperCase())}</span><b>${lxE(em)}</b></div>` : ""}${mode !== "reset" && mode !== "newpw" ? `<label class="lx-f" ${mode === "sent" ? 'style="display:none"' : ""}><span>E-mail</span><input id="clEmail" type="email" autocomplete="username" inputmode="email" placeholder="nom@societe.fr" value="${lxE(em)}"></label>` : ""}
+        ${mode === "rcode" || mode === "signup" ? `<label class="lx-f"><span>Code d'accès reçu du cabinet</span><input id="clCode" class="lx-mono" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="SC-XXX-XXXX-XXXX" value="${lxE(LX.code || "")}"></label>` : ""}
         ${pw2 ? `<label class="lx-f"><span>Mot de passe</span><div class="lx-pw"><input id="clPass" type="password" autocomplete="new-password" minlength="10" placeholder="10 caractères minimum, lettres et chiffres"><button type="button" class="lx-eye" data-eye title="Afficher ou masquer" aria-label="Afficher le mot de passe">${LX_EYE[0]}</button></div></label>
         <div class="lx-meter"><div><i id="lxMeter"></i></div><span id="lxMeterT">Robustesse</span></div>
         <label class="lx-f"><span>Confirmer le mot de passe</span><input id="clPass2" type="password" autocomplete="new-password" minlength="10"></label>` : ""}${M}
-        <button class="lx-btn" type="submit">${T[1]}</button>${mode !== "reset" ? `<button type="button" class="lx-link lx-back" data-go="login">← Retour à la connexion</button>` : ""}</form>`;
+        <button class="lx-btn" type="submit">${T[1]}</button>${mode === "newpw" ? `${msg && !ok ? `<button type="button" class="lx-link lx-back" data-go="later">Continuer sans changer pour l'instant</button>` : ""}<button type="button" class="lx-link lx-back" data-go="out">Se déconnecter</button>` : mode !== "reset" ? `<button type="button" class="lx-link lx-back" data-go="login">← Retour à la connexion</button>` : ""}</form>`;
     }
     const help = (OFF && (OFF.email || OFF.tel)) ? `<a class="lx-pill" href="${OFF.email ? "mailto:" + lxE(OFF.email) : "tel:" + lxE(OFF.tel)}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17h.01"/></svg>Besoin d'aide ?</a>` : "";
     app.innerHTML = `<div class="lx" data-step="${mode}" style="${lxCol()}"><div class="lx-bg" aria-hidden="true"><i></i><i></i><i></i></div><div class="lx-wm" aria-hidden="true">${window.SCLOGO ? SCLOGO.markSVG("#0F3D3E", "#F5B700") : ""}</div>
@@ -293,6 +300,7 @@
     app.querySelectorAll("[data-go]").forEach(a => a.addEventListener("click", async () => { const g = a.dataset.go; if (g === "out") { await Auth.logout(); lxWipe(); return screen("login"); }
       if (g === "sms") { if (LX.enroll && LX.enroll.type === "phone") return lxEnrollPhone(LX.enroll.phone); LX.chal = null; return lxSms(true); }
       if (g === "alt") { const F = await lxFactors(); const f = F.find(x => x.factor_type !== LX.ftype); if (f) { LX.factor = f.id; LX.ftype = f.factor_type; LX.fphone = f.phone || ""; LX.chal = null; try { localStorage.setItem("sc:mfaPref", f.factor_type); } catch (e) { } } return screen("mfa"); }
+      if (g === "later") { if (Auth.s) { delete Auth.s.mfa; Auth.save(Auth.s); } return lxAfter(); }
       if (g === "ensms" || g === "entotp") { LX.enrollT = g === "entotp" ? "totp" : "sms"; LX.enroll = null; return screen("enroll"); } go(g); }));
     app.querySelectorAll("[data-acc]").forEach(b => b.addEventListener("click", ev => { const x = ev.target.closest("[data-accx]"); if (x) { ev.stopPropagation(); lxRecDel(x.dataset.accx); return screen("login"); } LX.email = b.dataset.acc; screen._email = LX.email; screen("pass"); }));
     const rm = document.getElementById("lxRem"); if (rm) rm.addEventListener("change", () => { try { localStorage.setItem("sc:remember", rm.checked ? "1" : "0"); if (!rm.checked) localStorage.removeItem("sc:recentEmails"); } catch (e) { } });
@@ -318,7 +326,7 @@
       const ring = document.getElementById("lxRing"), tt = document.getElementById("lxT");
       if (ring && tt) { const tick = () => { if (!document.body.contains(tt)) { clearInterval(LX.tm); LX.tm = null; return; } const r = 30 - Math.floor(Date.now() / 1000) % 30; tt.textContent = r; ring.style.strokeDashoffset = (56.5 * (1 - r / 30)).toFixed(1); }; tick(); LX.tm = setInterval(tick, 1000); }
       f._otp = val; }
-    else { const first = f.querySelector("input:not([style*='display:none'])"); if (first) setTimeout(() => first.focus(), 60); }
+    else { const first = f.querySelector("input:not([style*='display:none'])"); if (first) setTimeout(() => { const a = document.activeElement; if (!a || a === document.body || !f.contains(a)) first.focus(); }, 60); }
     if (mode === "enroll" && !LX.enroll && LX.enrollT === "totp") lxEnrollStart();
     if (mode === "mfa" && LX.ftype === "phone" && !LX.chal) lxSms(false);
     f.addEventListener("submit", ev => { ev.preventDefault(); lxSubmit(mode, f); });
@@ -334,6 +342,8 @@
   async function lxVerify(factorId, code, chalId) { const t = await Auth.token(); const ch = chalId ? { id: chalId } : await Auth.call("factors/" + factorId + "/challenge", {}, "POST", t); const j = await Auth.call("factors/" + factorId + "/verify", { challenge_id: ch.id, code }, "POST", t); Auth.keep(j); lxMeta(); return j; }
   window.SC_MFA_VERIFY = lxVerify;
 
+  /* code d'accès remis dans sa forme exacte « SC-XXX-XXXX-XXXX » (saisi en minuscules, avec espaces ou sans tirets) */
+  const lxCanon = c => { const a = String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); return /^SC[A-Z0-9]{9,11}$/.test(a) ? "SC-" + a.slice(2, -8) + "-" + a.slice(-8, -4) + "-" + a.slice(-4) : String(c || "").trim().toUpperCase().replace(/\s+/g, ""); };
   async function lxSubmit(mode, f) {
     const btn = f.querySelector(".lx-btn"); const busy = t => { if (btn) { btn.disabled = true; btn.innerHTML = `<span class="sp"></span>${t || "Patientez…"}`; } };
     const emI = document.getElementById("clEmail"), pw = (document.getElementById("clPass") || {}).value || "", pw2 = (document.getElementById("clPass2") || {}).value || "";
@@ -342,12 +352,12 @@
     try {
       if (mode === "login") { if (!em) return screen("login", "Ce champ est obligatoire"); if (!emOk) return screen("login", "Adresse e-mail invalide"); return screen("pass"); }
       if (mode === "pass") { if (!pw) return screen("pass", "Ce champ est obligatoire"); const lk = Math.ceil(((LX.lock || 0) - Date.now()) / 1000); if (lk > 0) return screen("pass", "Trop d'essais : patientez " + lk + " s avant de réessayer, ou utilisez « Mot de passe oublié ? »."); busy("Connexion…");
-        const isCode = /^\s*sc-/i.test(pw); const p2 = isCode ? pw.trim().toUpperCase().replace(/\s+/g, "") : pw;
+        const isCode = /^\s*sc-/i.test(pw); const p2 = isCode ? lxCanon(pw) : pw;
         try { await Auth.login(em, p2); }
-        catch (e) { if (!isCode || !/Invalid login credentials/i.test(e.message || "")) throw e;
-          let s = null; try { s = await Auth.signup(em, p2); } catch (e2) { if (/already registered|already been registered|User already exists/i.test(e2.message || "")) throw new Error("SC_EXISTS"); throw e2; }
-          if (!s) { try { await Auth.login(em, p2); } catch (e3) { if (/Email not confirmed/i.test(e3.message || "")) throw e3; throw new Error("SC_EXISTS"); } } }
-        lxRecAdd(em); lxMeta(); return lxAfter(); }
+        catch (e) { if (!isCode || !/Invalid login credentials|Email not confirmed/i.test(e.message || "")) throw e;
+          /* code d'accès pas encore activé : écran « Première connexion », code déjà rempli */
+          LX.code = p2; LX.fail = 0; return screen("signup", "Première connexion : choisissez maintenant votre mot de passe personnel.", true); }
+        lxRecAdd(em); lxMeta(); if (isCode) { Auth.s.mfa = "newpw"; Auth.save(Auth.s); return screen("newpw"); } return lxAfter(); }
       if (mode === "enroll" && LX.enrollT !== "totp" && !(LX.enroll && LX.enroll.type === "phone")) return lxEnrollPhone((document.getElementById("lxPhone") || {}).value);
       if (mode === "mfa" || mode === "enroll") { const code = f._otp ? f._otp() : ""; if (code.length !== 6) return screen(mode, "Saisissez les 6 chiffres du code.");
         busy("Vérification…");
@@ -355,14 +365,22 @@
           if ((document.getElementById("lxTrust") || {}).checked) { try { localStorage.setItem(lxTrustK(), String(Date.now() + 30 * 864e5)); } catch (e) { } } }
         else { if (!LX.enroll) return LX.enrollT === "totp" ? lxEnrollStart() : screen("enroll"); await lxVerify(LX.enroll.id, code, LX.enroll.type === "phone" ? LX.enroll.chal : null); LX.enroll = null; }
         delete Auth.s.mfa; Auth.save(Auth.s); return screen._done(); }
-      const newPw = mode === "signup" || mode === "reset" || mode === "rcode";
-      if (mode === "rcode") { const c = ((document.getElementById("clCode") || {}).value || "").trim().toUpperCase().replace(/\s+/g, ""); f._code = c; if (!emOk) return screen(mode, em ? "Adresse e-mail invalide" : "Indiquez votre adresse e-mail"); if (!/^SC-?[A-Z0-9-]{6,}$/.test(c)) return screen(mode, "Saisissez le code d'accès reçu de votre cabinet (il commence par SC-)."); }
+      const newPw = mode === "signup" || mode === "reset" || mode === "rcode" || mode === "newpw";
+      if (mode === "rcode" || mode === "signup") { const c = ((document.getElementById("clCode") || {}).value || "").trim().toUpperCase().replace(/\s+/g, ""); f._code = c; if (!emOk) return screen(mode, em ? "Adresse e-mail invalide" : "Indiquez votre adresse e-mail"); if (!/^SC-?[A-Z0-9-]{6,}$/.test(c)) return screen(mode, "Saisissez le code d'accès reçu de votre cabinet (il commence par SC-)."); }
       if (newPw && pw !== pw2) return screen(mode, "Les deux mots de passe ne sont pas identiques.");
       if (newPw && (pw.length < 10 || !/[A-Za-zÀ-ÿ]/.test(pw) || !/\d/.test(pw))) return screen(mode, "Mot de passe trop faible : 10 caractères minimum, avec au moins une lettre et un chiffre.");
       if (newPw && em && pw.toLowerCase().includes(em.split("@")[0].toLowerCase()) && em.split("@")[0].length > 3) return screen(mode, "Le mot de passe ne doit pas contenir votre adresse e-mail.");
-      if (mode !== "reset" && !emOk) return screen(mode, em ? "Adresse e-mail invalide" : "Ce champ est obligatoire");
+      if (mode !== "reset" && mode !== "newpw" && !emOk) return screen(mode, em ? "Adresse e-mail invalide" : "Ce champ est obligatoire");
       busy();
-      if (mode === "signup") { const s = await Auth.signup(em, pw); if (s) { lxRecAdd(em); lxMeta(); return lxAfter(); } return screen("login", "Compte créé. Ouvrez l'e-mail de confirmation reçu, puis connectez-vous ici.", true); }
+      if (mode === "signup") { busy("Activation de votre accès…"); const code = lxCanon(f._code);
+        try { await Auth.firstLogin(em, code, pw); }
+        catch (e) { if (!/SC_NO_RPC/.test(String(e && e.message))) throw e;
+          /* serveur pas encore mis à jour : ancienne méthode (compte créé avec le code, puis mot de passe remplacé) */
+          let ok = false; try { await Auth.login(em, code); ok = true; } catch (e1) { }
+          if (!ok) { let s = null; try { s = await Auth.signup(em, code); } catch (e2) { if (/already registered|already been registered|User already exists/i.test(e2.message || "")) throw new Error("SC_EXISTS"); if (/Error sending|sending email|smtp|not authorized/i.test(e2.message || "")) throw new Error("SC_SERVER_SETUP"); throw e2; } if (!s) { try { await Auth.login(em, code); } catch (e3) { if (/Email not confirmed/i.test(e3.message || "")) throw new Error("SC_SERVER_SETUP"); throw e3; } } }
+          await Auth.setPassword(await Auth.token(), pw); }
+        busy("Connexion…"); await Auth.login(em, pw); LX.code = ""; LX.fail = 0; lxRecAdd(em); lxMeta(); try { sessionStorage.setItem("sc:first", "1"); } catch (e) { } return lxAfter(); }
+      if (mode === "newpw") { busy("Enregistrement…"); await Auth.setPassword(await Auth.token(), pw); if (emOk) { try { await Auth.login(em, pw); } catch (e) { } } if (Auth.s) { delete Auth.s.mfa; Auth.save(Auth.s); } try { sessionStorage.setItem("sc:first", "1"); } catch (e) { } return lxAfter(); }
       if (mode === "recover" || mode === "sent") { const w = Math.ceil(((LX.rsent || 0) + 60000 - Date.now()) / 1000); if (mode === "sent" && w > 0) return screen("sent", "Vous pourrez renvoyer le lien dans " + w + " s.", true); await Auth.recover(em); LX.rsent = Date.now(); return screen("sent", mode === "sent" ? "Nouveau lien envoyé ✓" : "", true); }
       if (mode === "rcode") { busy("Vérification du code…"); await Auth.resetWithCode(em, f._code, pw); busy("Connexion…"); try { await Auth.login(em, pw); lxRecAdd(em); lxMeta(); return lxAfter(); } catch (e) { return screen("pass", "Mot de passe modifié ✓ Connectez-vous avec votre nouveau mot de passe.", true); } }
       if (mode === "reset") { await Auth.setPassword(screen._rat, pw); history.replaceState(null, "", location.pathname); return screen("login", "Mot de passe modifié : connectez-vous.", true); }
@@ -448,10 +466,10 @@
   Store.gate = async function () {
     const hs = hashSession();
     let u = hs === "reset" ? null : await me();
-    const pend = u && Auth.s && Auth.s.mfa ? Auth.s.mfa : "";
+    const pend = u && Auth.s && Auth.s.mfa ? Auth.s.mfa : ""; if (pend && u && u.email) { LX.email = u.email; screen._email = u.email; }
     if (!u || pend) { let om = ""; try { om = sessionStorage.getItem("sc:outMsg") || ""; sessionStorage.removeItem("sc:outMsg"); } catch (e) { }
       if (hs !== "reset") { const sp = document.getElementById("scSplash"); if (sp) sp.remove(); if (!om) await intro(); }
-      await new Promise(res => { screen._done = res; screen(hs === "reset" ? "reset" : pend ? (pend === "enroll" ? "enroll" : "mfa") : "login", om || undefined, !!om); }); u = await me(); }
+      await new Promise(res => { screen._done = res; screen(hs === "reset" ? "reset" : pend ? (pend === "enroll" ? "enroll" : pend === "newpw" ? "newpw" : "mfa") : "login", om || undefined, !!om); }); u = await me(); }
     if (!u) { screen("login", "Connexion impossible, réessayez."); return new Promise(() => { }); }
     Store.db = DB; Store.uid = u.id; Store.mode = "db"; Store.cloud = true;
     let ed = null;

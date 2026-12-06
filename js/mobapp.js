@@ -5,7 +5,7 @@
    L'application ouvre toujours la version en ligne : les modifications publiées sont visibles à l'ouverture suivante.
    ============================================================ */
 const MOB_DEF_URL = "https://claude.ai/artifact/ANKbBV6iJDKWa4GXA8EqMb";
-let mobAppUrl = () => { try { const s = venteCfg().site || {}; return (s.appUrl || "").trim() || MOB_DEF_URL; } catch (e) { return MOB_DEF_URL; } };
+let mobAppUrl = () => { try { if (window.SC_CLOUD_ON && typeof scClientLink === "function" && scClientLink()) return scClientLink(); const s = venteCfg().site || {}; return (s.appUrl || "").trim() || MOB_DEF_URL; } catch (e) { return MOB_DEF_URL; } };
 const MOB_SITE = "https://wwrwd5wym8-afk.github.io/Speedcompta/";
 let mobLink = () => { try { const s = venteCfg().site || {}; return (s.lien || "").trim() || mobAppUrl(); } catch (e) { return mobAppUrl(); } };
 const mobStandalone = () => { try { return window.matchMedia("(display-mode: standalone)").matches || !!window.navigator.standalone; } catch (e) { return false; } };

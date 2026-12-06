@@ -20,7 +20,7 @@ async function licRedeem(code) {
   if (l.statut === "suspendu") return { err: "Ce code a été suspendu par l'éditeur." }; if (l.uid && Store.uid && l.uid !== Store.uid && !(l.multi > 1)) return { err: "Ce code est déjà utilisé par un autre compte." };
   const r = await myReg(); await saveMyReg({ licence: { id: l.id, code: String(code).toUpperCase().trim(), le: todayISO() }, email: r.email || l.email || "" }); return { ok: true, l };
 }
-function licAccessFor(l) { const off = (venteCfg().offres || []).find(o => o.id === l.offre) || {}; return { role: "client", statut: l.statut === "suspendu" ? "suspendu" : "actif", offres: ["*"], expire: l.expire || "", maxSoc: l.maxSoc ?? off.maxSoc ?? "", offre: l.offre, licence: l.id, client: l.client, modules: Array.isArray(l.modules) ? l.modules : Array.isArray(off.modules) ? off.modules : null }; }
+function licAccessFor(l) { const off = (venteCfg().offres || []).find(o => o.id === l.offre) || {}; return { role: "client", statut: l.statut === "suspendu" ? "suspendu" : "actif", offres: ["*"], expire: l.expire || "", maxSoc: l.maxSoc ?? off.maxSoc ?? "", offre: l.offre, licence: l.id, client: l.client, modules: Array.isArray(l.modules) ? l.modules : typeof offMods === "function" ? offMods(off.id ? off : { id: l.offre }) : Array.isArray(off.modules) ? off.modules : null }; }
 const _loadAccessLic = loadAccess;
 loadAccess = async function () {
   await _loadAccessLic(); if (!UI.access || UI.isOwner || isAdmin()) return;
