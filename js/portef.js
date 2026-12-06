@@ -29,7 +29,7 @@ function pfGauge(l, big) { const q = pfQuota(l), u = pfUsed(l); const pct = q ? 
 const pfBadge = (t, sm) => { const T = PF_T[t] || PF_T.entreprise; return `<span class="pf-b ${sm ? "sm" : ""}" style="--c:${T[2]}">${T[1]} ${T[0]}</span>`; };
 const pfAv = (n, t) => `<span class="pf-av" style="--c:${(PF_T[t] || PF_T.entreprise)[2]}">${esc(String(n || "?").trim().split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase())}</span>`;
 /* ---------- page éditeur ---------- */
-VIEWS.portef = function () { if (!pfEd()) return `<div class="card"><p>Réservé à l'éditeur.</p></div>`; const st = UI.sub.pf ||= { f: "all", q: "" }; const L = licList();
+VIEWS.portef = function () { if (!pfEd()) return `<div class="card"><p>Réservé à l'éditeur.</p></div>`; const st = UI.sub.pf ||= { f: "all", q: "" }; st.f ||= "all"; const L = licList();
   const cur = st.id && L.find(l => l.id === st.id); if (cur) return pfDetail(cur);
   const cnt = t => L.filter(l => pfType(l) === t).length; const totD = L.reduce((a, l) => a + pfUsed(l), 0); const totQ = L.reduce((a, l) => a + (pfQuota(l) || 0), 0);
   const q = (st.q || "").toLowerCase(); const shown = L.filter(l => (st.f === "all" || pfType(l) === st.f) && (!q || ((l.client || "") + " " + (l.email || "") + " " + pfOf(l).dos.map(d => d.nom).join(" ")).toLowerCase().includes(q)))
