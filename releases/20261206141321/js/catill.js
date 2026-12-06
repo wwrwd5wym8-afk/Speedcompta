@@ -55,14 +55,30 @@ const CI_CATS = [
   ["publicite", "Publicité", /\b(META|FACEBK|FACEBOOK|GOOGLE ADS|LINKEDIN|PUBLICITE|PUB|VISTAPRINT|IMPRIMERIE|SALON|MAILCHIMP|BREVO)\b/, ["623"]],
   ["honoraires", "Honoraires", /\b(AVOCAT|AVOCATS|EXPERT COMPTABLE|EXPERTISE|NOTAIRE|HONORAIRES|HUISSIER|COMMISSAIRE|CONSEIL)\b/, ["622"]],
   ["entretien", "Entretien et réparations", /\b(ENTRETIEN|REPARATION|REPARATIONS|PLOMBIER|PLOMBERIE|ELECTRICIEN|NETTOYAGE|MAINTENANCE|GARAGE|NORAUTO|FEU VERT|SPEEDY|MIDAS)\b/, ["615"]],
-  ["achats", "Achats et fournitures", /\b(AMAZON|AMZN|LYRECO|BUREAU VALLEE|OFFICE DEPOT|MANUTAN|RAJA|IKEA|LEROY MERLIN|CASTORAMA|BRICO|POINT P|CEDEO|REXEL|WURTH|FNAC|DARTY|BOULANGER|LDLC|CDISCOUNT|FOURNITURES)\b/, ["601", "602", "604", "6063", "6064", "6068", "607"]],
+  ["achats", "Achats et fournitures", /\b(AMAZON|AMZN|LYRECO|BUREAU VALLEE|OFFICE DEPOT|MANUTAN|RAJA|IKEA|LEROY MERLIN|CASTORAMA|BRICO|POINT P|CEDEO|REXEL|WURTH|FNAC|DARTY|BOULANGER|LDLC|CDISCOUNT|FOURNITURES)\b/, ["601", "602", "604", "6063", "6064", "6068"]],
+  ["marchandises", "Achats de marchandises", /\b(MARCHANDISES?|GROSSISTE)\b/, ["607", "6037", "6097"]],
+  ["services", "Autres services extérieurs", /^$/, ["611", "618", "621", "628", "62"]],
+  ["autres", "Autres charges", /^$/, ["65", "66"]],
   ["encaissement", "Encaissements clients", /\b(REMISE CHEQUE|REM CHQ|ENCAISSEMENT|VIR RECU|VIREMENT RECU)\b/, ["706", "707", "708", "411"]]
 ];
+try { CI_SVG.marchandises ||= CI_SVG.achats; CI_SVG.services ||= CI_SVG.honoraires || CI_SVG.achats; CI_SVG.autres ||= CI_SVG.banque || CI_SVG.achats; } catch (e) { }
 const CI_BY = Object.fromEntries(CI_CATS.map(c => [c[0], c]));
 const ciOn = () => logoCfg().ill !== "0";
 /* catégorie d'une ligne : libellé d'abord, puis compte (contrepartie, compte par défaut du tiers) */
-function scCat(o) { const t = logoNorm([o.lib, o.lib2].filter(Boolean).join(" ")); for (const c of CI_CATS) if (c[2].test(t)) return c[0];
-  for (const a of [o.compte, o.compte2].filter(Boolean)) { const s = String(a); let best = null, bl = 0; for (const c of CI_CATS) for (const p of c[3]) if (s.startsWith(p) && p.length > bl) { best = c[0]; bl = p.length; } if (best) return best; } return null; }
+/* catégorie d'une ligne : la NATURE DU COMPTE d'abord (63 = impôts, 64 = social, 607 = marchandises…),
+   le libellé ne fait qu'affiner à l'intérieur des comptes compatibles (625 → train, hôtel, repas ; 606 → carburant, énergie…),
+   pour qu'un achat de marchandises ne soit jamais classé « impôts » parce que son libellé contient « TVA » */
+const CI_SCOPE = { trajet: ["6251", "625"], train: ["6251", "625"], avion: ["6251", "625"], hotel: ["6256", "625"], repas: ["6257", "625", "6234"], courses: ["606", "6257", "625"], carburant: ["6061", "6066", "6068", "606", "6251"], peage: ["6251", "625"], energie: ["6061", "606"], telecom: ["626"], livraison: ["626", "624"], loyer: ["613", "614"], location: ["613", "6122", "6125", "6135"], assurance: ["616"], banque: ["627", "661", "668"], impots: ["63"], social: ["64"], logiciels: ["651", "6512", "6135", "613", "6156", "626", "6064", "606", "604"], publicite: ["623"], honoraires: ["622"], entretien: ["615", "606"], achats: ["601", "602", "604", "606"], marchandises: ["607"] };
+const CI_FALL = [["607", "marchandises"], ["6037", "marchandises"], ["60", "achats"], ["613", "loyer"], ["614", "loyer"], ["615", "entretien"], ["616", "assurance"], ["61", "services"], ["622", "honoraires"], ["623", "publicite"], ["624", "livraison"], ["625", "trajet"], ["626", "telecom"], ["627", "banque"], ["62", "services"], ["63", "impots"], ["64", "social"], ["651", "logiciels"], ["65", "autres"], ["66", "banque"]];
+function scCat(o) { const t = logoNorm([o.lib, o.lib2].filter(Boolean).join(" ")); const accs = [o.compte, o.compte2].filter(Boolean).map(String);
+  if (!accs.length) { for (const c of CI_CATS) if (c[2].test(t) && String(c[2]) !== "/^$/") return c[0]; return null; }
+  const a = accs.find(x => /^[67]/.test(x)) || accs[0];
+  /* 1. libellé, seulement si la catégorie est compatible avec la nature du compte */
+  for (const c of CI_CATS) { const sc = CI_SCOPE[c[0]]; if (!sc || !sc.some(p => a.startsWith(p))) continue; if (c[2].test(t)) return c[0]; }
+  /* 2. préfixe de compte le plus long */
+  let best = null, bl = 0; for (const c of CI_CATS) for (const p of c[3]) if (a.startsWith(p) && p.length > bl) { best = c[0]; bl = p.length; } if (best) return best;
+  for (const [p, k] of CI_FALL) if (a.startsWith(p)) return k; return /^6/.test(a) ? "autres" : null; }
+
 function ciSVG(k, cls) { const s = CI_SVG[k]; if (!s) return ""; const c = CI_BY[k]; return `<span class="ci ${cls || ""}" title="${esc(c ? c[1] : k)}"><svg viewBox="0 0 64 64" aria-hidden="true">${s}</svg></span>`; }
 /* utilisé à la place de « rien » quand aucun logo n'est trouvé */
 function scLogoOrCat(b, o, cls) { const lg = b && !b.off ? scLogo(b, cls) : ""; if (lg) return lg; if (!ciOn() || (b && b.off)) return ""; const k = scCat(o || {}); return k ? ciSVG(k, cls) : ""; }
@@ -87,7 +103,7 @@ function ciSpend() { const ex = exCur(); const to = todayISO() < ex.fin ? todayI
   return Object.values(M).filter(m => m.v > 0).sort((a, b) => b.v - a.v); }
 function ciHome() { if (!ciOn() || logoCfg().home === "0" || !S || !Array.isArray(E)) return ""; const L = ciSpend(); if (!L.length) return ""; const tot = L.reduce((a, m) => a + m.v, 0);
   const tile = (m, big) => { const c = CI_BY[m.k]; const pct = m.p > 0 ? Math.round((m.v - m.p) / m.p * 100) : null; const acc = Object.entries(m.acc).sort((a, b) => b[1] - a[1])[0];
-    return `<button class="cih-t ${big ? "big" : ""}" data-act="ciGo" data-c="${esc(acc ? acc[0] : "")}" title="Voir le détail du compte dans la balance">${pct != null && Math.abs(pct) >= 5 ? `<span class="cih-b ${pct > 0 ? "up" : "down"}">${pct > 0 ? "▲" : "▼"} ${Math.abs(pct)} %</span>` : ""}<span class="cih-i">${ciSVG(m.k, "big")}</span><span class="cih-n">${esc(c ? c[1] : m.k)}</span><span class="cih-v">${typeof acpMoney === "function" ? acpMoney(m.v) : eur(m.v)}<small>${Math.round(m.v / tot * 100)} %</small></span></button>`; };
+    return `<button class="cih-t ${big ? "big" : ""}" data-act="ciGo" data-k="${esc(m.k)}" data-c="${esc(acc ? acc[0] : "")}" title="Voir le détail du compte dans la balance">${pct != null && Math.abs(pct) >= 5 ? `<span class="cih-b ${pct > 0 ? "up" : "down"}">${pct > 0 ? "▲" : "▼"} ${Math.abs(pct)} %</span>` : ""}<span class="cih-i">${ciSVG(m.k, "big")}</span><span class="cih-n">${esc(c ? c[1] : m.k)}</span><span class="cih-v">${typeof acpMoney === "function" ? acpMoney(m.v) : eur(m.v)}<small>${Math.round(m.v / tot * 100)} %</small></span></button>`; };
   const st = UI.sub.cih ||= {}; const shown = st.all ? L : L.slice(0, 6);
   return `<section class="cih"><div class="cih-h"><div><b>Vos dépenses par catégorie</b><small>Exercice en cours · évolution par rapport à N-1</small></div>${L.length > 6 ? `<button class="btn sm ghost" data-act="ciAll">${st.all ? "Réduire" : "Tout voir (" + L.length + ")"}</button>` : ""}</div>
     <div class="cih-g">${shown.map(m => tile(m)).join("")}</div></section>`; }
