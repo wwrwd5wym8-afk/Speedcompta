@@ -20,7 +20,7 @@ VIEWS.cptDet = () => { const st = mxdSt(); const d = st.mxd; const s = mxdSel();
   const V = mxdFilter(L); const ps = d.ps === "inf" ? V.length || 1 : Number(d.ps) || 50; const pages = Math.max(1, Math.ceil(V.length / ps)); if (d.p >= pages) d.p = pages - 1; if (d.p < 0) d.p = 0; const Pg = V.slice(d.p * ps, d.p * ps + ps);
   const ls = new Set(st.lsel || []); let sd = 0, sc = 0, nLet = 0, nSel = 0; L.forEach(x => { if (ls.has(x.l.id)) { nSel++; sd += x.l.debit || 0; sc += x.l.credit || 0; if (x.l.lettre) nLet++; } }); const ecart = sd - sc;
   const TD = L.reduce((a, x) => a + (x.l.debit || 0), 0), TC = L.reduce((a, x) => a + (x.l.credit || 0), 0), sol = TD - TC;
-  const n = mxCounts(); const f = (st.mf || {}).mx || ""; const hb = s.aux ? scBrand(s.lib) : scBrandAcc(s.num);
+  const n = mxCounts(); const f = (st.mf || {}).mx || ""; const hb = s.aux ? (s.t ? tiersBrand(s.t) : scBrand(s.lib)) : scBrandAcc(s.num);
   const chip = (act, v, lib, on, c) => `<button class="mx-chip ${on ? "on" : ""}" data-act="${act}" data-v="${v}">${lib}${c != null ? ` <i>${c}</i>` : ""}${on && v && act === "mxdF" ? ' <span aria-hidden="true">×</span>' : ""}</button>`;
   const rows = Pg.map(x => { const { e, l } = x; const b = scBrandLine(e, l); const raw = l.lib || e.libelle || ""; const { ks } = mxCounter(e, l); const nd = (e.docs || []).length + (e.pj ? 1 : 0) + (e.pieceId ? 1 : 0); const amt = (l.debit || 0) - (l.credit || 0); const on = ls.has(l.id);
     return `<tr class="${on ? "on" : ""} ${l.lettre ? "let" : ""}"><td class="c"><input type="checkbox" data-act="mxdSel" data-id="${l.id}" ${on ? "checked" : ""} aria-label="Sélectionner"></td>
