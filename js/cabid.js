@@ -103,3 +103,33 @@ document.head.appendChild(Object.assign(document.createElement("style"), { textC
 CHG.cabHas = async el => { if (el.value === "1") { CONFIG.noCab = 0; if (!CONFIG.myCab && CONFIG.myCabOld) { CONFIG.myCab = CONFIG.myCabOld; delete CONFIG.myCabOld; } } else { CONFIG.noCab = 1; if (CONFIG.myCab) { CONFIG.myCabOld = CONFIG.myCab; delete CONFIG.myCab; } } render(); await ADM.save(el.value === "1" ? "Cabinet de l'éditeur rétabli" : "Pas de cabinet pour l'éditeur"); toast(el.value === "1" ? "Fiche « Votre cabinet » rétablie" : "Vos dossiers sont des dossiers clients comme les autres ✓"); };
 /* Formation : la leçon « Votre cabinet » n'apparaît que si l'éditeur a un cabinet */
 (function () { if (typeof elCourses !== "function") return; const _c = elCourses; elCourses = function () { const C = _c.apply(this, arguments); if (cabMine()) return C; return C.map(c => { const L = (c.L || []).filter(l => l.id !== "cab1"); return L.length === (c.L || []).length ? c : (L.length ? Object.assign({}, c, { L }) : null); }).filter(Boolean); }; })();
+/* ============================================================================
+   SC Formation : cabinet CLIENT du logiciel (et non le cabinet de l'éditeur)
+   Les sociétés DEVY MAGDALA, EI VICTOR JN SAINTILUS, EXPRESSODISS SARL et
+   LFUT LES FRÈRES UNIS TRANSPORT SAS sont ses sous-dossiers : rattachées une fois à
+   son portefeuille (type « Cabinet comptable »), regroupées sous son nom dans « Mes sociétés ».
+   ========================================================================== */
+const SCF_DOS = ["DEVYMAGDALA", "VICTORJNSAINTILUS", "EXPRESSODISS", "FRERESUNISTRANSPORT"];
+const scfN = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+(function scfMig() { if (!window.__SC_READY || typeof CONFIG !== "object" || typeof isAdmin !== "function" || typeof INDEX === "undefined" || !INDEX || typeof licList !== "function" || typeof pfOf !== "function") return setTimeout(scfMig, 1500);
+  try { if (!isAdmin() || UI._aboPrev || (typeof Store !== "undefined" && (Store.as || Store.asTeam))) return;
+    const D = (INDEX.dossiers || []).filter(d => !d.demo && SCF_DOS.some(k => scfN(d.nom).includes(k))); if (!D.length) return;
+    const L = deep(licList()); let K = L.find(l => /SC\s*FORMATION/i.test(l.client || "")); let ch = false; const now = new Date().toISOString();
+    if (!K) { const old = CONFIG.myCabOld && /SC\s*FORMATION/i.test(CONFIG.myCabOld.nom || "") ? CONFIG.myCabOld : null;
+      K = { id: "scf" + Date.now().toString(36), client: (old && old.nom) || "SC FORMATION CONSEIL", email: "", offre: ((typeof venteCfg === "function" ? venteCfg().offres : []) || []).some(o => o.id === "cabinet") ? "cabinet" : "essentiel", maxSoc: "", multi: 1, statut: "actif", essai: false, cree: todayISO(), note: "Cabinet client du logiciel (sous-dossiers rattachés)", pf: { type: "cabinet", dos: [], bin: [], hist: [] } };
+      if (old) K.pf.cab = { nom: old.nom, forme: old.forme || "", siren: old.siren || "", adr: old.adr || "", cp: old.cp || "", ville: old.ville || "", tel: old.tel || "", mail: old.mail || "" };
+      L.push(K); ch = true; }
+    const P = pfOf(K); if (P.type !== "cabinet") { P.type = "cabinet"; ch = true; }
+    D.forEach(d => { if (P.dos.some(x => x.linkDos === d.id)) return; P.dos.push({ id: pfId(), at: now, nom: d.nom, siren: (d.sum && d.sum.siren) || "", forme: (d.sum && d.sum.forme) || "", st: "actif", note: "Dossier du cabinet " + K.client, linkDos: d.id }); ch = true; });
+    if (!ch) return; (P.hist ||= []).unshift({ at: now, by: UI.userName || "Éditeur", t: "Sous-dossiers rattachés : " + D.map(d => d.nom).join(", ") });
+    licPublish(L, "SC Formation : cabinet client et ses sous-dossiers").then(() => { toast("🏢 " + K.client + " : " + D.length + " sous-dossier(s) rattaché(s) (" + D.map(d => d.nom).join(", ") + ")"); render(); }).catch(() => { }); } catch (e) { console.warn("scf", e); } })();
+/* « Mes sociétés » : les sous-dossiers des cabinets clients regroupés sous le nom de leur cabinet */
+function cabCliGroups() { const G = []; (typeof licList === "function" ? licList() : []).forEach(l => { if (typeof pfType !== "function" || pfType(l) !== "cabinet") return; const ids = ((l.pf && l.pf.dos) || []).filter(x => x.linkDos).map(x => x.linkDos); if (ids.length) G.push({ l, ids }); }); return G; }
+(function () { const _m = modAfterRender; modAfterRender = function () { _m.apply(this, arguments); try { if (UI.view !== "dossiers" || !(typeof isAdmin === "function" && isAdmin()) || (typeof Store !== "undefined" && Store.as)) return; const box = document.querySelector(".dl"); if (!box || box.querySelector(".dl-grp")) return; const G = cabCliGroups(); if (!G.length) return;
+  const st = UI.sub.dossiers || {}; const firstRow = box.querySelector(".dl-r"); if (!firstRow) return; let placed = 0;
+  G.forEach(g => { const rows = g.ids.map(id => box.querySelector(`.dl-r[data-id="${CSS.escape(id)}"]`)).filter(Boolean); if (!rows.length) return; const open = !(st.grpClosed || {})[g.l.id];
+    const h = document.createElement("div"); h.className = "dl-grp"; h.innerHTML = `<button type="button" data-act="dsGrp" data-id="${esc(g.l.id)}">${open ? "▾" : "▸"}</button><span class="pf-av" style="--c:#0F3D3E">${esc(String(g.l.client || "?").split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase())}</span><b>${esc(g.l.client)}</b><span class="dl-gt">🏢 Cabinet client · ${rows.length} sous-dossier${rows.length > 1 ? "s" : ""}</span>`;
+    box.insertBefore(h, firstRow); rows.forEach(r => { r.classList.add("dl-sub"); if (!open) r.style.display = "none"; box.insertBefore(r, firstRow); }); placed++; });
+  if (placed && box.querySelector(".dl-r:not(.dl-sub)")) { const o = document.createElement("div"); o.className = "dl-grp dl-grp-o"; o.innerHTML = `<b>Autres sociétés</b>`; box.insertBefore(o, firstRow); } } catch (e) { } }; })();
+ACT.dsGrp = el => { const st = UI.sub.dossiers ||= {}; const c = st.grpClosed ||= {}; c[el.dataset.id] = !c[el.dataset.id]; render(); };
+document.head.appendChild(Object.assign(document.createElement("style"), { textContent: `.dl-grp{display:flex;align-items:center;gap:10px;padding:12px 14px;background:linear-gradient(90deg,#EEF6F4,#fff);border-top:1px solid #E2ECE9;border-bottom:1px solid #E2ECE9}.dl-grp button{border:0;background:#fff;border:1px solid #D6E3E0;border-radius:8px;width:26px;height:26px;cursor:pointer;color:#0F3D3E;font-weight:700}.dl-grp b{color:#0F3D3E}.dl-gt{font-size:12px;color:#13585A;background:#E2F1ED;border-radius:999px;padding:2px 9px;font-weight:600}.dl-grp-o{background:#F8FAFC}.dl-grp-o b{color:#475569;font-size:13px}.dl-r.dl-sub{box-shadow:inset 4px 0 0 #9CC9BF}.dl-r.dl-sub .ds-row{padding-left:14px}` }));
