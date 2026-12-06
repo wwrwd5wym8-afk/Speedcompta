@@ -93,7 +93,7 @@ function ciHome() { if (!ciOn() || logoCfg().home === "0" || !S || !Array.isArra
     <div class="cih-g">${shown.map(m => tile(m)).join("")}</div></section>`; }
 ACT.ciAll = () => { const st = UI.sub.cih ||= {}; st.all = !st.all; render(); };
 /* clic sur une catégorie : balance de révision › détail du compte principal de la catégorie */
-ACT.ciGo = el => { const c = el.dataset.c; if (!c) return; try { const st = brState(); st.type = st.type || "G"; } catch (e) { } ACT.mxdOpen({ dataset: { k: c } }); };
+ACT.ciGo = el => { const c = el.dataset.c; if (!c) return; try { const st = brState(); st.type = st.type || "gen"; } catch (e) { } ACT.mxdOpen({ dataset: { k: c } }); };
 (function () { const _d = VIEWS.dashboard; if (!_d) return; VIEWS.dashboard = function () { const h = _d.apply(this, arguments); let a = ""; try { a = ciHome(); } catch (e) { console.warn("ci", e); } if (!a) return h;
   const i = h.indexOf('<section class="card prev-card"'); if (i >= 0) return h.slice(0, i) + a + h.slice(i);
   const t = h.indexOf('<div class="topbar"'); if (t < 0) return a + h; const re = /<\/?div\b/g; re.lastIndex = t; let d = 0, m; while ((m = re.exec(h))) { d += m[0] === "<div" ? 1 : -1; if (d === 0) { const e = h.indexOf(">", m.index) + 1; return h.slice(0, e) + a + h.slice(e); } } return a + h; }; })();
