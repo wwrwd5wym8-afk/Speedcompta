@@ -27,7 +27,9 @@ function exoGo() { const d = document.getElementById("exoPop"); if (!d) return; 
   try { if (w && typeof wmCfg === "function") { const k = wmCfg(); if (w === "none") k.cats[cat] = 0; else { k.on = 1; k.cats[cat] = 1; k.txt = w; } wmSave(k); } } catch (e) { }
   try { if (col && typeof edColSet === "function") edColSet("k", col); } catch (e) { }
   if ((d.querySelector("#exoAsk") || {}).checked) exoSet("ask", "0"); d.remove(); const b = EXO_BTN; EXO_BTN = null;
-  if (b && b.isConnected) { EXO_OK = true; try { b.click(); } finally { EXO_OK = false; } } }
+  if (b) { EXO_OK = true; try { scReclick(b); } finally { EXO_OK = false; } } }
+/* relance le bouton d'export ; s'il a disparu (menu refermé entre-temps), on appelle directement son action */
+function scReclick(b) { if (b.isConnected) { b.click(); return; } const a = b.dataset && b.dataset.act; const fn = a && typeof ACT === "object" && ACT[a]; if (fn) { try { fn(b); } catch (e) { console.error(e); toast("Export impossible : " + (e.message || e)); } } else toast("La page a changé : relancez l'export."); }
 document.addEventListener("click", ev => { const t = ev.target; const x = t.closest && t.closest("[data-exo]"); if (x) { ev.preventDefault(); ev.stopPropagation(); if (x.dataset.exo === "go") exoGo(); else { const d = document.getElementById("exoPop"); if (d) d.remove(); EXO_BTN = null; } return; }
   if (t.id === "exoPop") { t.remove(); EXO_BTN = null; return; }
   if (EXO_OK || exoCfg().ask === "0") return; const b = t.closest && t.closest("button, a.btn, [data-act]"); if (!b || !exoIsPdf(b)) return;
