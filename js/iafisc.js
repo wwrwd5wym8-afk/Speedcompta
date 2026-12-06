@@ -43,7 +43,7 @@ function fiscX(C) { if (C._f) return C._f; const F = C._f = { cad: 0, cadTVA: []
   for (const { e, l } of flat({ from: C.P.du, to: C.P.au })) { const c = l.compte || "", v = (l.debit || 0) - (l.credit || 0), lib = logoNorm((l.lib || "") + " " + (e.libelle || ""));
     if (c.startsWith("6234")) { F.cad += v; if (v > 0) { const tva = (e.lignes || []).filter(x => /^4456/.test(x.compte)).reduce((a, x) => a + (x.debit || 0) - (x.credit || 0), 0); const ttc = v + Math.max(0, tva); if (tva > 0 && ttc > fv("cadeauTVA")) F.cadTVA.push({ e, ttc, tva }); } }
     if (c.startsWith("6257")) F.rec += v; else if (/^625/.test(c) && /\b(RESTAURANT|RESTO|BRASSERIE|TRAITEUR|SPECTACLE|THEATRE|CONCERT)\b/.test(lib)) F.rest += v;
-    if (/^625[16]/.test(c)) F.voy += v;
+    if (/^625[16]/.test(c) && !/\b(RESTAURANT|RESTO|BRASSERIE|TRAITEUR|SPECTACLE|THEATRE|CONCERT)\b/.test(lib)) F.voy += v;
     if (/^(6135|6155|6163|6066|60614|6122)/.test(c) || (/^615|^616|^613/.test(c) && /\b(VEHICULE|VOITURE|AUTO|LEASING|LLD|LOA)\b/.test(lib))) F.veh += v;
     if (/^64[14]/.test(c)) F.remu += v;
     if (/^671[12]/.test(c) || (/^67/.test(c) && /\b(AMENDE|PENALITE|PV|CONTRAVENTION|MAJORATION)\b/.test(lib))) F.amende += v;
