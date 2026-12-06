@@ -17,7 +17,7 @@ function buildDemo() {
     { code: "FMARTEL", nom: "Quincaillerie Martel", type: "F", collectif: "401000", defaut: "602000", taux: 2000, delai: 30 },
     { code: "FSCIATE", nom: "SCI Les Ateliers", type: "F", collectif: "401000", defaut: "613200", taux: 2000, delai: 0 },
     { code: "FENERG", nom: "Énergie Plus", type: "F", collectif: "401000", defaut: "606100", taux: 2000, delai: 15 },
-    { code: "FTELCO", nom: "TéléLink", type: "F", collectif: "401000", defaut: "626000", taux: 2000, delai: 0 },
+    { code: "FTELCO", nom: "Orange", type: "F", collectif: "401000", defaut: "626000", taux: 2000, delai: 0 },
     { code: "FAUDIT", nom: "Cabinet Audit & Conseil", type: "F", collectif: "401000", defaut: "622600", taux: 2000, delai: 30 },
     { code: "FPOSE", nom: "Pose & Finitions SARL", type: "F", collectif: "401000", defaut: "611000", taux: 2000, delai: 30 },
     { code: "FMACHIN", nom: "Machines Bois Pro", type: "F", collectif: "404000", defaut: "215400", taux: 2000, delai: 30 }
@@ -29,7 +29,7 @@ function buildDemo() {
     { id: uid(), lib: "Scie à format panneaux", compte: "215400", dateMES: "2026-05-12", valeur: 1240000, duree: 8, mode: "D" }
   ];
   d.isParams = { EX2026: { reint: [], deduc: [], deficitAnt: 0, isN1: 980000 } };
-  d.regles = [{ motif: "TELELINK", compte: "401000", aux: "FTELCO" }, { motif: "STATION", compte: "606100", aux: "", taux: 2000 }, { motif: "LEROY", compte: "411000", aux: "CLEROY" }];
+  d.regles = [{ motif: "ORANGE", compte: "401000", aux: "FTELCO" }, { motif: "TELELINK", compte: "401000", aux: "FTELCO" }, { motif: "TOTALENERGIES", compte: "606100", aux: "", taux: 2000 }, { motif: "STATION", compte: "606100", aux: "", taux: 2000 }, { motif: "EDF", compte: "606100", aux: "", taux: 2000 }, { motif: "AMAZON", compte: "606400", aux: "", taux: 2000 }, { motif: "SNCF", compte: "625100", aux: "", taux: 1000 }, { motif: "OVH", compte: "651000", aux: "", taux: 2000 }, { motif: "LA POSTE", compte: "626000", aux: "", taux: 0 }, { motif: "LEROY", compte: "411000", aux: "CLEROY" }];
 
   // ---- À-nouveaux au 01/01/2026
   const amAt = (im, fin) => planAmort(im).filter(r => r.fin <= fin).reduce((a, r) => a + r.dot, 0);
@@ -129,8 +129,13 @@ function buildDemo() {
   const oct = E.filter(e => e.journal === "BQ" && e.date >= "2026-10-01");
   E.filter(e => e.journal === "BQ" && e.date < "2026-10-01").forEach(e => e.lignes.forEach(l => { if (l.compte === "512000") l.pointe = "releve-sept"; }));
   d.releves = oct.map(e => { const l = e.lignes.find(l => l.compte === "512000"); return { id: uid(), date: addDays(e.date, rnd() < 0.5 ? 0 : 1), lib: e.libelle.toUpperCase().replace(/^VIR\. /, "VIR SEPA ").replace(/^PRLV\. /, "PRLV SEPA ").slice(0, 48), montant: l.debit - l.credit, pointe: "" }; });
-  d.releves.push({ id: uid(), date: "2026-10-07", lib: "PRLV SEPA TELELINK FACT TL1026", montant: -10680, pointe: "" });
-  d.releves.push({ id: uid(), date: "2026-10-14", lib: "CB STATION SERVICE COLOMBES 13/10", montant: -7240, pointe: "" });
+  d.releves.push({ id: uid(), date: "2026-10-07", lib: "PRLV SEPA ORANGE SA FACT TL1026", montant: -10680, pointe: "" });
+  d.releves.push({ id: uid(), date: "2026-10-14", lib: "CB TOTALENERGIES COLOMBES 13/10", montant: -7240, pointe: "" });
+  d.releves.push({ id: uid(), date: "2026-10-09", lib: "PRLV SEPA EDF ENTREPRISES REF 4471", montant: -18420, pointe: "" });
+  d.releves.push({ id: uid(), date: "2026-10-12", lib: "CB AMAZON PAYMENTS EU 11/10 LU", montant: -6250, pointe: "" });
+  d.releves.push({ id: uid(), date: "2026-10-16", lib: "CB SNCF CONNECT 15/10 PARIS", montant: -11800, pointe: "" });
+  d.releves.push({ id: uid(), date: "2026-10-20", lib: "PRLV SEPA OVH SAS FACT FR4471923", montant: -1439, pointe: "" });
+  d.releves.push({ id: uid(), date: "2026-10-23", lib: "CB LA POSTE 1840 BUREAU 22/10", montant: -980, pointe: "" });
   d.releves.push({ id: uid(), date: "2026-10-21", lib: "VIR SEPA CABINET LEROY ARCHITECTES ACOMPTE", montant: 360000, pointe: "" });
   d.releves.sort((a, b) => a.date.localeCompare(b.date));
   d.releveSolde = null;
