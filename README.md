@@ -1,4 +1,4 @@
 # Speedix
 
 Application Speedix (version autonome, installable sur iPhone, Android et ordinateur).
-Les données sont enregistrées sur l'appareil de chaque utilisateur. Version : 20261206145209.
+Les données sont enregistrées sur l'appareil de chaque utilisateur. Version : 20261206145930.
