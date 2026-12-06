@@ -41,7 +41,8 @@ const cq2Def = k => CQ2_SECT.find(x => x[0] === k) || [k, k, "annexe"];
 function cq2Fits(k) { const d = cq2Def(k); const pr = cq2Prof(), sz = cq2Size(); return (!d[3] || d[3].split(",").includes(pr)) && (!d[4] || d[4].split(",").includes(sz)); }
 function cq2On(k) { const Q = cq2St(); return Q.off[k] === 0 ? true : Q.off[k] ? false : cq2Fits(k); }
 const cq2T = k => cq2St().titles[k] || cq2Def(k)[1];
-const cq2Cab = () => { const C = cq2St().cab; return { nom: C.nom || (typeof brNom === "function" ? brNom() : "Speedix"), adr: C.adr || "", ville: C.ville || "", tel: C.tel || "", mail: C.mail || "", site: C.site || "", signe: C.signe || "", ordre: C.ordre || "", mission: C.mission || "presentation" }; };
+/* cabinet : saisie du dossier en priorité, sinon le cabinet du dossier (Votre cabinet / portefeuille), sinon la marque */
+const cq2Cab = () => { const C = cq2St().cab; let K = {}; try { K = typeof cabIdent === "function" ? cabIdent() || {} : {}; } catch (e) { } return { nom: C.nom || K.nom || (typeof brNom === "function" ? brNom() : "Speedix"), adr: C.adr || K.adr || "", ville: C.ville || K.ville || "", tel: C.tel || K.tel || "", mail: C.mail || K.mail || "", site: C.site || K.site || "", signe: C.signe || K.signe || "", ordre: C.ordre || K.ordre || "", mission: C.mission || "presentation" }; };
 /* montants */
 function cq2N(c) { const Q = cq2St(); if (Q.opt.round !== "1") return pe(c); const v = Math.round((c || 0) / 100); return v ? pdfClean((v < 0 ? "-" : "") + Math.abs(v).toLocaleString("fr-FR")) : (Q.opt.zero === "1" ? "0" : ""); }
 const cq2P = (a, b) => b ? pdfClean(((a - b) / Math.abs(b) * 100).toFixed(1).replace(".", ",")) + " %" : "";

@@ -63,8 +63,8 @@ async function ux2Run(b) { const dur = Math.max(600, Math.min(6000, Number(ux2Cf
   const steps = ["Enregistrement de vos dernières modifications…", "Recalcul des montants…", "Mise en page du document…", "Finalisation…"]; const st = d.querySelector(".ux2-step"); const bar = d.querySelector(".ux2-bar i"); bar.style.transitionDuration = dur + "ms"; requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = "100%"; }));
   try { if (typeof Store !== "undefined" && Store.flush) Store.flush().catch(() => { }); } catch (e) { }
   for (let i = 1; i < steps.length; i++) { await new Promise(r => setTimeout(r, dur / steps.length)); st.textContent = steps[i]; if (i === 1) { try { if (typeof DATA_V !== "undefined") DATA_V++; } catch (e) { } } }
-  await new Promise(r => setTimeout(r, dur / steps.length)); d.remove(); if (!b.isConnected) { toast("La page a changé : relancez l'export."); return; }
-  UX2_OK = true; try { if (typeof EXO_OK !== "undefined") EXO_OK = true; b.click(); } finally { UX2_OK = false; try { if (typeof EXO_OK !== "undefined") EXO_OK = false; } catch (e) { } } }
+  await new Promise(r => setTimeout(r, dur / steps.length)); d.remove();
+  UX2_OK = true; try { if (typeof EXO_OK !== "undefined") EXO_OK = true; if (typeof scReclick === "function") scReclick(b); else if (b.isConnected) b.click(); } finally { UX2_OK = false; try { if (typeof EXO_OK !== "undefined") EXO_OK = false; } catch (e) { } } }
 document.addEventListener("click", ev => { if (UX2_OK || ux2Cfg().load === "0" || document.getElementById("ux2Load")) return; const b = ev.target.closest && ev.target.closest("button, a.btn, a[download], [data-act]"); if (!b || !ux2IsExp(b)) return;
   /* la fenêtre « Options du PDF » passe en premier : on attend son « Générer » */
   try { if (typeof exoIsPdf === "function" && typeof EXO_OK !== "undefined" && !EXO_OK && exoCfg().ask !== "0" && exoIsPdf(b) && (typeof edsReportView !== "function" || edsReportView(UI.view) || b.closest(".modal"))) return; } catch (e) { }
