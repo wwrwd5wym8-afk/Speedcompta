@@ -319,13 +319,16 @@ function modalChange(el) {
   d[k] = v; queueRender();
 }
 
+const SC_ONCE = { re: /save|valid|creat|create|import|post|publish|redeem|enreg|gen[A-Z]|Gen$|send|submit|apply|pay|licCreate|commit|clot|close[A-Z]ex/i, busy: {}, last: {} };
 document.addEventListener("click", ev => {
   if ((UI.q && !ev.target.closest(".srch")) || (UI.notif && !ev.target.closest(".pop-wrap"))) { const hadQ = UI.q; UI.q = ""; UI.notif = false; if (!ev.target.closest("[data-act]")) { render(); return; } void hadQ; }
   const el = ev.target.closest("[data-act]"); if (!el) return;
   const a = el.dataset.act; if (!ACT[a]) return;
   if (el.tagName === "A") ev.preventDefault();
   if (a === "modalBg" && ev.target !== el) return;
-  try { const r = ACT[a](el, ev); if (r && r.catch) r.catch(e => { logErr("action " + a, e); toast("Action impossible (" + (e.message || e) + "). L'erreur a été enregistrée."); }); } catch (e) { logErr("action " + a, e); toast("Action impossible (" + (e.message || e) + "). L'erreur a été enregistrée."); }
+  /* anti-doublon : un double clic sur Valider / Enregistrer / Créer / Importer ne crée jamais deux fois la même chose */
+  const once = SC_ONCE.re.test(a); if (once) { const now = Date.now(), k = a + "|" + (el.dataset.id || ""); if (SC_ONCE.busy[k] || (SC_ONCE.last[k] && now - SC_ONCE.last[k] < 450)) return; SC_ONCE.last[k] = now; }
+  try { const r = ACT[a](el, ev); if (once && r && r.then) { const k = a + "|" + (el.dataset.id || ""); SC_ONCE.busy[k] = 1; r.then(() => delete SC_ONCE.busy[k], () => delete SC_ONCE.busy[k]); } if (r && r.catch) r.catch(e => { logErr("action " + a, e); toast("Action impossible (" + (e.message || e) + "). L'erreur a été enregistrée."); }); } catch (e) { logErr("action " + a, e); toast("Action impossible (" + (e.message || e) + "). L'erreur a été enregistrée."); }
 });
 document.addEventListener("change", ev => {
   const el = ev.target;

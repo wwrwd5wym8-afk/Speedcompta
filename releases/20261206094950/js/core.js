@@ -356,7 +356,7 @@ const Store = {
     if (this.mode === "db") {
       const s = await this.db.doc(this.base() + "/d_" + id).get(); if (!s.exists) return null;
       const meta = plain(s.data()); const q = await this.db.doc(this.base() + "/d_" + id).collection("m").get();
-      let ecr = []; q.docs.forEach(d => { const b = d.data(); if (b && b.e) ecr = ecr.concat(plain(b.e)); });
+      let ecr = []; const base = this.base() + "/d_" + id; this._mk ||= {}; q.docs.forEach(d => { const b = d.data(); if (b && b.e) { const L = plain(b.e); ecr = ecr.concat(L); this._mk[base + "/" + d.id] = new Set(L.map(x => x && x.id)); } });
       return { meta, ecr };
     }
     try { const meta = JSON.parse(localStorage.getItem("sc:d:" + id) || "null"); if (!meta) return null; const ecr = JSON.parse(localStorage.getItem("sc:e:" + id) || "[]"); return { meta, ecr }; } catch (e) { return null; }
@@ -375,11 +375,16 @@ const Store = {
           /* un autre onglet ou appareil a pu modifier le dossier : on fusionne les projets au lieu de les écraser */
           if (typeof scMergeRemote === "function" && S.id === id) { try { const r = await this.db.doc(base).get(); if (r.exists) { const n = scMergeRemote(S, plain(r.data())); if (n && typeof toast === "function") { toast(n + " élément(s) modifié(s) dans un autre onglet ou appareil ont été conservés."); if (typeof render === "function") setTimeout(render, 50); } } } catch (e) { } }
           await this.db.doc(base).set(S); }
+        let added = 0; this._mk ||= {};
         for (const m of months) {
-          const list = E.filter(e => e.date.slice(0, 7) === m);
-          const ref = this.db.doc(base).collection("m").doc(m);
+          let list = E.filter(e => e.date.slice(0, 7) === m);
+          const ref = this.db.doc(base).collection("m").doc(m), key = base + "/" + m, known = this._mk[key];
+          /* écritures ajoutées entre-temps par un autre appareil (client, éditeur, autre onglet) : conservées, jamais écrasées ni doublées */
+          if (known && S && S.id === id) { try { const r = await ref.get(); if (r.exists) { const R = plain(r.data()).e || []; const all = new Set(E.map(e => e.id)); const add = R.filter(x => x && x.id && !all.has(x.id) && !known.has(x.id)); if (add.length) { add.forEach(x => E.push(x)); list = list.concat(add); added += add.length; } } } catch (e) { } }
           if (list.length) await ref.set({ e: list }); else await ref.delete();
+          this._mk[key] = new Set(list.map(e => e.id));
         }
+        if (added) { try { toast(added + " écriture(s) saisie(s) sur un autre appareil ont été conservées."); render(); } catch (e) { } }
       } else {
         localStorage.setItem("sc:d:" + id, JSON.stringify(S));
         localStorage.setItem("sc:e:" + id, JSON.stringify(E));

@@ -15,6 +15,7 @@
   const href = location.href.split("#")[0].split("?")[0];
   const IN_REL = /\/releases\/\d{8,}\//.test(href);
   const ROOT = IN_REL ? href.split("/releases/")[0] + "/" : href.replace(/[^/]*$/, "");
+  window.SC_ROOT = IN_REL ? ROOT : "";
   const fmtV = v => !v || v === "latest" ? "Dernière version" : v.length >= 12 ? v.slice(6, 8) + "/" + v.slice(4, 6) + "/" + v.slice(0, 4) + " " + v.slice(8, 10) + ":" + v.slice(10, 12) : v;
   window.relFmt = fmtV;
   const R = () => (typeof CONFIG !== "undefined" && CONFIG.rel) || {};

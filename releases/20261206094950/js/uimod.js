@@ -112,3 +112,9 @@ html.uim.uim-anim .main-in>*{animation:uimIn .22s ease-out both}@keyframes uimIn
     const card = `<section class="panel" style="margin-bottom:14px"><div class="panel-h"><h2>🏠 Accueil</h2></div><div class="panel-b"><div class="grid g2"><label class="f">Accueil en mode synthèse<select class="in" data-ch="accMode"><option value="syn" ${m === "syn" ? "selected" : ""}>Oui</option><option value="det" ${m === "det" ? "selected" : ""}>Non</option></select><small class="muted">Oui : l'essentiel (chiffres clés, trésorerie à 90 jours, info à la une, échéances et opérations). Non : accueil détaillé complet.</small></label></div></div></section>`;
     const i = h.indexOf('<div class="grid g2">'); return i < 0 ? h + card : h.slice(0, i) + card + h.slice(i); };
 })();
+
+/* Réglage : bloc « Comptabilités de vos clients » dans Clients et accès (éditeur) */
+window.scHubOn = () => { try { return localStorage.getItem("sc:clHub") !== "0"; } catch (e) { return true; } };
+(function () { const _p = VIEWS.params; if (!_p) return; VIEWS.params = function () { const h = _p.apply(this, arguments); if (typeof isAdmin !== "function" || !isAdmin()) return h;
+  return h + `<section class="card" style="padding:16px;margin-top:14px"><b>📒 Comptabilités de vos clients</b><div class="small muted" style="margin:4px 0 8px">Afficher dans « Clients et accès » le bloc qui ouvre directement la comptabilité de chaque client ou prospect.</div><select data-ch="scHub"><option value="1" ${scHubOn() ? "selected" : ""}>Oui</option><option value="0" ${scHubOn() ? "" : "selected"}>Non</option></select></section>`; };
+  CHG.scHub = el => { try { localStorage.setItem("sc:clHub", el.value); } catch (e) { } toast(el.value === "1" ? "Bloc affiché ✓" : "Bloc masqué"); }; })();

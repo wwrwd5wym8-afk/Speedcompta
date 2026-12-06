@@ -10,7 +10,7 @@
       enregistrées, puis une fenêtre « Préparation du document » tourne quelques secondes
    Réglages Oui/Non dans Paramètres
    ========================================================================== */
-function ux2Cfg() { const d = { ptr: "1", load: "1", dur: "1800" }; try { return Object.assign(d, JSON.parse(localStorage.getItem("sc:ux2") || "{}")); } catch (e) { return d; } }
+function ux2Cfg() { const d = { ptr: "1", load: "1", dur: "1800", rec: "0" }; try { return Object.assign(d, JSON.parse(localStorage.getItem("sc:ux2") || "{}")); } catch (e) { return d; } }
 function ux2Set(k, v) { const c = ux2Cfg(); c[k] = v; try { localStorage.setItem("sc:ux2", JSON.stringify(c)); } catch (e) { } }
 const ux2Mobile = () => { const mt = document.querySelector(".mob-top"); return !!mt && getComputedStyle(mt).display !== "none"; };
 
@@ -21,7 +21,7 @@ function ux2Head() { const r = document.getElementById("rail"); if (!r || r.quer
   r.insertAdjacentHTML("afterbegin", `<div class="ux2-h"><div class="ux2-top"><b>Speedix</b><button class="ux2-x" data-act="ux2Close" aria-label="Fermer le menu">✕</button></div>
     <button class="ux2-search" data-act="ux2Search"><span aria-hidden="true">⌕</span> Rechercher une page, un client, un compte…</button>
     <div class="ux2-q"><button data-act="go" data-v="dashboard"><span>🏠</span>Accueil</button><button data-act="go" data-v="dossiers"><span>🗂</span>Dossiers</button><button data-act="ux2Reload"><span>↻</span>Actualiser</button></div>
-    ${rec.length ? `<div class="ux2-rt">Récents</div><div class="ux2-rl">${rec.map((x, i) => `<button data-act="ux2Rec" data-i="${i}"><span class="ux2-dot"></span><span class="ux2-rn">${esc(x.lab || x.view || "")}</span></button>`).join("")}</div>` : ""}<div class="ux2-rt">Modules</div></div>`); }
+    ${rec.length && ux2Cfg().rec === "1" ? `<div class="ux2-rt">Récents</div><div class="ux2-rl">${rec.map((x, i) => `<button data-act="ux2Rec" data-i="${i}"><span class="ux2-dot"></span><span class="ux2-rn">${esc(x.lab || x.view || "")}</span></button>`).join("")}</div>` : ""}<div class="ux2-rt">Modules</div></div>`); }
 Object.assign(ACT, {
   ux2Close: () => ux2Close(),
   ux2Search: () => { ux2Close(); try { if (typeof palette === "function") palette(); else { const i = document.querySelector(".search input, input[type=search]"); if (i) i.focus(); } } catch (e) { } },
@@ -77,7 +77,7 @@ document.addEventListener("click", ev => { if (UX2_OK || ux2Cfg().load === "0" |
   if (typeof oiFill === "function") { const _f = oiFill; oiFill = async function (k) { if (ux2Cfg().load === "0") return _f.apply(this, arguments); const d = ux2Loader("Remplissage du modèle officiel"); const bar = d.querySelector(".ux2-bar i"); bar.style.transitionDuration = "1400ms"; requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = "100%"; })); d.querySelector(".ux2-step").textContent = "Report des montants dans les cases…"; await new Promise(r => setTimeout(r, 1400)); d.remove(); return _f.apply(this, arguments); }; } })();
 /* ---------- Paramètres ---------- */
 (function () { const _p = VIEWS.params; if (!_p) return; VIEWS.params = function () { const h = _p.apply(this, arguments); const c = ux2Cfg(); const yn = (k, lib, d) => `<label class="lgo-row"><span><b>${lib}</b><small>${d}</small></span><select class="in sm" data-ch="ux2Cfg" data-k="${k}"><option value="1" ${c[k] !== "0" ? "selected" : ""}>Oui</option><option value="0" ${c[k] === "0" ? "selected" : ""}>Non</option></select></label>`;
-  return h + `<section class="card lgo-set"><h3 style="margin:0 0 4px">📱 Confort : actualisation et exports</h3>${yn("ptr", "Tirer vers le bas pour actualiser (téléphone, tablette, application installée)", "Indicateur qui tourne, recherche de mise à jour, puis rechargement")}${yn("load", "Préparation animée des exports", "Vos dernières modifications sont enregistrées avant chaque PDF, Excel ou impression")}
+  return h + `<section class="card lgo-set"><h3 style="margin:0 0 4px">📱 Confort : actualisation et exports</h3>${yn("ptr", "Tirer vers le bas pour actualiser (téléphone, tablette, application installée)", "Indicateur qui tourne, recherche de mise à jour, puis rechargement")}${yn("rec", "Pages récentes dans le menu (téléphone)", "Liste « Récents » sous les raccourcis du menu")}${yn("load", "Préparation animée des exports", "Vos dernières modifications sont enregistrées avant chaque PDF, Excel ou impression")}
     <label class="lgo-row"><span><b>Durée de la préparation</b><small>Temps d'affichage avant le téléchargement</small></span><select class="in sm" data-ch="ux2Cfg" data-k="dur">${[["1000", "1 seconde"], ["1800", "2 secondes"], ["3000", "3 secondes"], ["4500", "4 à 5 secondes"]].map(([v, l]) => `<option value="${v}" ${c.dur === v ? "selected" : ""}>${l}</option>`).join("")}</select></label></section>`; }; })();
 CHG.ux2Cfg = el => { ux2Set(el.dataset.k, el.value); toast("Réglage enregistré"); };
 document.head.appendChild(Object.assign(document.createElement("style"), { textContent: `
