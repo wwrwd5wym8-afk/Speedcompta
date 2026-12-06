@@ -47,9 +47,16 @@ let glmT_ = null; document.addEventListener("input", ev => { const i = ev.target
 (function () { if (typeof renderNow !== "function") return; const _r = renderNow; const KEYS = ["ch", "e", "l", "f", "id", "i", "k", "s"];
   renderNow = function () { const a = document.activeElement; let snap = null;
     if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.dataset && a.dataset.ch && !/^(checkbox|radio|file|date|button|submit)$/.test(a.type || "")) { let ss = null, se = null; try { ss = a.selectionStart; se = a.selectionEnd; } catch (e) { } snap = { sel: KEYS.filter(k => a.dataset[k] != null).map(k => `[data-${k}="${CSS.escape(a.dataset[k])}"]`).join(""), id: a.id, v: a.value, ss, se }; }
-    const r = _r.apply(this, arguments);
-    if (snap) { try { const n = (snap.id && document.getElementById(snap.id)) || document.querySelector(a.tagName.toLowerCase() + snap.sel); if (n && n !== document.activeElement && !n.disabled && !n.readOnly) { if (n.value !== snap.v && n.value === "" ) n.value = snap.v; n.focus({ preventScroll: true }); if (snap.ss != null) try { n.setSelectionRange(snap.ss, snap.se); } catch (e) { } } } catch (e) { } }
+    let r; UI._rnow = true; try { r = _r.apply(this, arguments); } finally { UI._rnow = false; }
+    if (snap) { try { const n = (snap.id && document.getElementById(snap.id)) || document.querySelector(a.tagName.toLowerCase() + snap.sel); if (n && n !== document.activeElement && !n.disabled && !n.readOnly && n.value === snap.v) { n.focus({ preventScroll: true }); if (snap.ss != null) try { n.setSelectionRange(snap.ss, snap.se); } catch (e) { } } } catch (e) { } }
     return r; }; })();
+/* une ligne ★ déjà enregistrée ne doit pas être réécrite par l'ancien champ qui disparaît pendant le rafraîchissement
+   (sinon le montant de contrepartie proposé passait du crédit au débit) */
+(function () { const _g = CHG.gn; if (!_g) return; CHG.gn = function (el) { if (UI._rnow) return; return _g.apply(this, arguments); }; })();
+/* ---------- ligne de saisie (★) : date dans la période affichée et n° de pièce du bon journal ---------- */
+(function () { const _v = VIEWS.grille; if (!_v) return; VIEWS.grille = function () { try { const g = gState(); const nl = g.nl || {}; const typed = !!(nl.compte || nl.debit || nl.credit || (nl.lib && nl._k === g.j + "|" + g.m)); const key = g.j + "|" + g.m;
+  if (!g.cur && !typed) { const inPer = g.m === "all" ? (() => { const ex = exCur(); return nl.date >= ex.debut && nl.date <= ex.fin; })() : String(nl.date || "").slice(0, 7) === g.m;
+    if (nl._k !== key || !inPer || !nl.date) { const d = gDefDate(g); let pc = nl.piece; if (nl._k !== key || !pc) { try { pc = typeof jrNextPiece === "function" ? jrNextPiece(g.j, d) : pc; } catch (e) { } } g.nl = Object.assign(gBlank(g), { date: d, piece: pc || "", _k: key }); } } else if (!nl._k) nl._k = key; } catch (e) { } return _v.apply(this, arguments); }; })();
 /* ---------- saisie des journaux : affichage par tranches de 250 écritures (fluidité sur les gros mois) ---------- */
 const GLM_STEP = 250;
 (function () { if (typeof gEntries !== "function") return; const _e = gEntries; gEntries = function (g) { const mk = g.j + "|" + g.m; if (g._mk !== mk) { g._mk = mk; g.more = 0; } const L = _e.apply(this, arguments); g._tot = L.length; const lim = (g.more || 0) + GLM_STEP; if (L.length <= lim || g.q || g.aff === "last") { g._hid = 0; return L; }

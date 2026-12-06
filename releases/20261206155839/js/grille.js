@@ -41,7 +41,7 @@ VIEWS.grille = () => {
     rows += `<tr class="gr-r ${ei % 2 ? "gr-odd" : ""} ${li === 0 ? "gr-first" : ""} ${sel ? "gr-sel" : ""} ${lock ? "gr-lock" : ""} ${e.id === g.cur ? "gr-cur" : ""} ${e.id === g.flash ? "gr-flash" : ""}" data-act="gSel" data-e="${e.id}" data-l="${l.id}">
       <td class="gr-n">${n}</td><td>${einp("date", e.date, "date")}</td><td>${einp("piece", e.piece)}</td>
       <td class="gr-acc ${!l.compte && !l.aux ? "gr-miss" : ""}">${inp("compte", l.aux || l.compte, 'autocomplete="off" title="' + esc(t ? t.nom + " · " + l.compte : accLib(l.compte)) + '"', "mono gi-acc")}<small class="gr-al">${!l.compte && !l.aux ? "⚠ compte manquant" : esc(t ? t.nom : accLib(l.compte))}</small></td>
-      <td class="gr-lib">${inp("lib", l.lib || "", `placeholder="${esc(e.libelle || "")}"`)}${l.comment ? `<span class="gr-com" title="${esc(l.comment)}">💬</span>` : ""}</td>
+      <td class="gr-lib">${inp("lib", l.lib || e.libelle || "", `placeholder="${esc(e.libelle || "")}"`)}${l.comment ? `<span class="gr-com" title="${esc(l.comment)}">💬</span>` : ""}</td>
       <td class="r">${lock ? eurz(l.debit) : `<input class="gi num" value="${l.debit ? toIn(l.debit) : ""}" data-ch="lig" data-e="${e.id}" data-l="${l.id}" data-f="debit" inputmode="decimal">`}</td>
       <td class="r">${lock ? eurz(l.credit) : `<input class="gi num" value="${l.credit ? toIn(l.credit) : ""}" data-ch="lig" data-e="${e.id}" data-l="${l.id}" data-f="credit" inputmode="decimal">`}</td>
       <td class="c mono small">${esc(l.lettre || "")}</td>
@@ -367,7 +367,7 @@ renderModal = function () {
   if (M.docs && d.id) setTimeout(() => { const b = $("#gDocPv"); const e = E.find(x => x.id === d.id); if (b && e && b.querySelector(".empty")) gPreview(e, 0); }, 40);
   const dis = ro ? "disabled" : "";
   const rows = d.lignes.map((l, i) => { const t = tiersBy(String(l.compte).toUpperCase()); const lab = t ? t.nom + " · " + t.collectif : l.compte ? accLib(resolveCompte(l.compte).compte) : "";
-    return `<tr><td class="c muted small">${i + 1}</td><td><input class="in mono gi-acc" autocomplete="off" value="${esc(l.compte)}" data-ch="geL" data-i="${i}" data-f="compte" ${dis} placeholder="Compte ou tiers"><div class="ge-lab">${esc(lab || "")}</div></td><td><input class="in" value="${esc(l.lib)}" data-ch="geL" data-i="${i}" data-f="lib" ${dis} placeholder="${esc(d.libelle)}"></td>
+    return `<tr><td class="c muted small">${i + 1}</td><td><input class="in mono gi-acc" autocomplete="off" value="${esc(l.compte)}" data-ch="geL" data-i="${i}" data-f="compte" ${dis} placeholder="Compte ou tiers"><div class="ge-lab">${esc(lab || "")}</div></td><td><input class="in" value="${esc(l.lib || d.libelle || "")}" data-ch="geL" data-i="${i}" data-f="lib" ${dis} placeholder="${esc(d.libelle)}"></td>
       <td><input class="in num r" inputmode="decimal" value="${esc(l.debit)}" data-ch="geL" data-i="${i}" data-f="debit" ${dis} placeholder="0,00"></td><td><input class="in num r" inputmode="decimal" value="${esc(l.credit)}" data-ch="geL" data-i="${i}" data-f="credit" ${dis} placeholder="0,00"></td>
       <td class="c">${ro ? esc(l.lettre || "") : `<button class="btn sm ghost" data-act="geBal" data-i="${i}" title="Mettre le solde de l'écriture sur cette ligne">=</button><button class="btn sm ghost danger" data-act="geDel" data-i="${i}" title="Supprimer la ligne">✕</button>`}</td></tr>`; }).join("");
   return modalFrame((ro ? "🔒 Écriture validée " + esc(M.num || "") : d.id ? "Modifier l'écriture" : "Nouvelle écriture") + ` <span class="pill ${ok ? "ok" : "warn"}" style="margin-left:8px">${ok ? "Équilibrée" : "Écart " + eur(D - C) + " €"}</span>`,
@@ -412,7 +412,7 @@ Object.assign(GACT, {
   geDocs: () => { const id = UI.modal.d.id; openModal({ type: "gDocs", e: id, i: 0 }); setTimeout(() => { const e = E.find(x => x.id === id); e && gPreview(e, 0); }, 30); }
 });
 Object.assign(GCHG, {
-  geF: el => { UI.modal.d[el.dataset.f] = el.value; if (el.dataset.f === "journal" || el.tagName === "SELECT") render(); },
+  geF: el => { if (el.dataset.f === "libelle") { const old = UI.modal.d.libelle || ""; UI.modal.d.lignes.forEach(l => { if (!l.lib || l.lib === old) l.lib = el.value; }); document.querySelectorAll('[data-ch="geL"][data-f="lib"]').forEach(i => { if (!i.value || i.value === old) i.value = el.value; }); } UI.modal.d[el.dataset.f] = el.value; if (el.dataset.f === "journal" || el.tagName === "SELECT") render(); },
   geL: el => { const l = UI.modal.d.lignes[Number(el.dataset.i)]; const f = el.dataset.f; l[f] = el.value; if ((f === "debit" || f === "credit") && el.value.trim()) l[f === "debit" ? "credit" : "debit"] = ""; if (f === "compte") { const t = tiersBy(el.value.trim().toUpperCase()); if (t && !l.lib) l.lib = t.nom; } render(); if (f === "compte") setTimeout(() => { if (AC.box) return; const x = document.querySelector(`[data-ch=geL][data-i="${el.dataset.i}"][data-f=lib]`); x && x.focus(); }, 20); },
   gTplImp: async el => { const fs = [...el.files]; el.value = ""; if (!fs.length) return; const m = modeles().find(x => x.id === el.dataset.id); if (!m) return; spGrid(m.sens === "V" ? "VEN" : "ACH", m.sens === "V" ? "VT" : "AC"); if (UI.view !== "grille") go("grille"); UI.gTplForce = { compte: m.compte, taux: m.taux, tiers: m.tiers || "" }; try { await gImport(fs); } finally { UI.gTplForce = null; } }
 });
