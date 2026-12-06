@@ -43,8 +43,9 @@ function letCode(n) { const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"; let s = ""; n = n 
 function lettrer(lineIds) {
   const items = flat().filter(x => lineIds.includes(x.l.id));
   if (items.length < 2) return "Sélectionnez au moins deux lignes.";
-  const k = items[0].l.compte + "|" + items[0].l.aux;
-  if (items.some(x => x.l.compte + "|" + x.l.aux !== k)) return "Les lignes doivent appartenir au même compte et au même tiers.";
+  const k = items[0].l.compte + "|" + (items[0].l.aux || "");
+  if (items.some(x => x.l.compte + "|" + (x.l.aux || "") !== k)) return "Les lignes doivent appartenir au même compte et au même tiers.";
+  const deja = items.filter(x => x.l.lettre); if (deja.length) return deja.length + " ligne(s) déjà lettrée(s) (" + [...new Set(deja.map(x => x.l.lettre))].join(", ") + ") : délettrez-les d'abord.";
   const s = items.reduce((a, x) => a + x.l.debit - x.l.credit, 0);
   if (s !== 0) return "Le solde des lignes sélectionnées n'est pas nul (" + eur(s) + " €).";
   const code = letCode(S.letSeq++); const dl = items.reduce((a, x) => x.e.date > a ? x.e.date : a, "");

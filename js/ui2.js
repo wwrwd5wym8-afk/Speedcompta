@@ -84,6 +84,7 @@ VIEWS.tiers = () => {
 VIEWS.consult = () => {
   const ex = exCur();
   const st = UI.sub.consult ||= { tab: (typeof MC === "function" && MC("compta", "ongletDefaut")) || "gl", compte: "", aux: "", from: ex.debut, to: ex.fin, open: false, bal: "G", journal: "" };
+  /* changement d'exercice (ou état incomplet) : la période suit l'exercice ouvert */ if (st._ex !== ex.id || !st.from || !st.to) { st.from = ex.debut; st.to = ex.fin; st._ex = ex.id; } if (!st.bal) st.bal = "G";
   if (st.from < ex.debut || st.from > ex.fin) { st.from = ex.debut; st.to = ex.fin; }
   const tabs = [["gl", "Grand livre"], ["bal", "Balance"], ["rev", "Révision"], ["jrn", "Synthèse des journaux"], ["cent", "Centralisateur"]];
   const filters = `<div class="row" style="margin-bottom:12px">
@@ -92,7 +93,7 @@ VIEWS.consult = () => {
     ${st.tab === "gl" ? `<label class="f">Compte (racine)<input class="in acc" id="cCompte" style="width:130px" value="${esc(st.compte)}" data-ch="cF" data-f="compte" placeholder="ex. 411, 6"></label>
     <label class="f">Tiers<select class="in" id="cAux" data-ch="cF" data-f="aux"><option value="">Tous</option>${S.tiers.map(t => `<option value="${esc(t.code)}" ${st.aux === t.code ? "selected" : ""}>${esc(t.code)} · ${esc(t.nom)}</option>`).join("")}</select></label>
     <label class="chk" style="align-self:end;padding-bottom:6px"><input type="checkbox" id="cOpen" data-ch="cF" data-f="open" ${st.open ? "checked" : ""}> Non lettrées seulement</label>` : ""}
-    ${st.tab === "bal" ? `<label class="f">Type<select class="in" id="cBal" data-ch="cF" data-f="bal"><option value="G" ${st.bal === "G" ? "selected" : ""}>Balance générale</option><option value="C" ${st.bal === "C" ? "selected" : ""}>Balance auxiliaire clients</option><option value="F" ${st.bal === "F" ? "selected" : ""}>Balance auxiliaire fournisseurs</option></select></label>` : ""}
+    ${st.tab === "bal" ? `<label class="f">Type<select class="in" id="cBal" data-ch="cF" data-f="bal"><option value="G" ${st.bal === "G" || !st.bal ? "selected" : ""}>Balance générale</option><option value="C" ${st.bal === "C" ? "selected" : ""}>Balance auxiliaire clients</option><option value="F" ${st.bal === "F" ? "selected" : ""}>Balance auxiliaire fournisseurs</option></select></label>` : ""}
     ${st.tab === "jrn" ? `<label class="f">Journal<select class="in" id="cJ" data-ch="cF" data-f="journal"><option value="">Tous</option>${S.journaux.map(j => `<option value="${j.code}" ${st.journal === j.code ? "selected" : ""}>${j.code} · ${esc(j.lib)}</option>`).join("")}</select></label>` : ""}
   </div>`;
   let body = "";
@@ -128,6 +129,7 @@ function balRows(st) {
   return balance(st.from, st.to, { aux: true }).filter(r => r.compte.startsWith(pref) && r.aux).map(r => ({ k: r.aux, lib: (tiersBy(r.aux) || {}).nom || r.aux, ...r }));
 }
 function balView(st) {
+  if (!["G", "C", "F"].includes(st.bal)) st.bal = "G";
   const rows = balRows(st); let html = "", cls = "", cd = 0, cc = 0, sd = 0, sc = 0, T = [0, 0, 0, 0];
   const flush = () => { if (st.bal === "G" && cls) html += `<tr class="sub"><td colspan="2">Total classe ${cls} — ${CLASSES[cls] || ""}</td><td class="r mono">${eur(cd)}</td><td class="r mono">${eur(cc)}</td><td class="r mono">${eurz(sd)}</td><td class="r mono">${eurz(sc)}</td></tr>`; cd = cc = sd = sc = 0; };
   for (const r of rows) {
@@ -137,7 +139,7 @@ function balView(st) {
   }
   flush();
   return `<div class="panel"><div class="tw"><table class="t"><thead><tr><th>${st.bal === "G" ? "Compte" : "Tiers"}</th><th>Intitulé</th><th class="r">Mouvements débit</th><th class="r">Mouvements crédit</th><th class="r">Solde débiteur</th><th class="r">Solde créditeur</th></tr></thead><tbody>${html || `<tr><td colspan="6" class="empty">Aucun mouvement.</td></tr>`}
-  <tr class="tot"><td colspan="2">Total général ${T[0] === T[1] ? "· équilibrée" : "· DÉSÉQUILIBRÉE"}</td><td class="r mono">${eur(T[0])}</td><td class="r mono">${eur(T[1])}</td><td class="r mono">${eur(T[2])}</td><td class="r mono">${eur(T[3])}</td></tr></tbody></table></div></div>`;
+  <tr class="tot"><td colspan="2">Total général ${st.bal !== "G" ? "· solde " + (T[0] >= T[1] ? "débiteur" : "créditeur") + " des " + (st.bal === "C" ? "clients" : "fournisseurs") + " " + eur(Math.abs(T[0] - T[1])) + " €" : T[0] === T[1] ? "· équilibrée" : "· DÉSÉQUILIBRÉE (écart " + eur(T[0] - T[1]) + " €)"}</td><td class="r mono">${eur(T[0])}</td><td class="r mono">${eur(T[1])}</td><td class="r mono">${eur(T[2])}</td><td class="r mono">${eur(T[3])}</td></tr></tbody></table></div></div>`;
 }
 function jrnView(st) {
   const list = E.filter(e => e.date >= st.from && e.date <= st.to && (!st.journal || e.journal === st.journal)).sort((a, b) => a.date.localeCompare(b.date) || a.journal.localeCompare(b.journal)).slice(0, 800);

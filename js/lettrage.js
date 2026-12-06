@@ -86,4 +86,4 @@ const LTACT = {
 };
 
 /* l'ancien écran de lettrage renvoie vers les balances (lettrage intégré) */
-VIEWS.lettrage = () => { const t = (UI.sub.let || {}).type || "C"; const st = brState(); st.type = t === "F" ? "fou" : t === "C" ? "cli" : "gen"; st.lf = "open"; UI.view = "balrev"; try { localStorage.setItem("sc:view", "balrev"); } catch (e) { } return VIEWS.balrev(); };
+VIEWS.lettrage = () => { const t = (UI.sub.let || {}).type || "C"; const st = brState(); st.type = t === "F" ? "fou" : t === "C" ? "cli" : "gen"; st.lf = "open"; st._let = true; UI.view = "balrev"; try { localStorage.setItem("sc:view", "balrev"); } catch (e) { } return VIEWS.balrev(); };
