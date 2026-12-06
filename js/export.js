@@ -111,7 +111,7 @@ async function genAllDocs(ex, silent) {
     [base + "Liasse_" + lt + "_" + y + ".pdf", () => buildLiassePDF(lt, ex), "pdf", null, { cat: "Liasse fiscale", lib: "Liasse fiscale " + LIASSES[lt].lib + " (PDF)", gen: { t: "liasse", k: lt } }],
     [base + "Liasse_" + lt + "_" + y + ".xlsx", () => buildXLSX(reportToSheets(liasseReport(lt, ex))), "xlsx", () => sheetsToCSV(reportToSheets(liasseReport(lt, ex))), { cat: "Liasse fiscale", lib: "Liasse fiscale (Excel / CSV)", gen: { t: "liasse", k: lt } }],
     [base + "Balance_GrandLivre_" + y + ".xlsx", () => buildXLSX(balanceSheets(ex)), "xlsx", () => sheetsToCSV(balanceSheets(ex)), { cat: "Comptabilité", lib: "Balance et grand livre (Excel / CSV)", gen: { t: "bal" } }],
-    [fecFilename(ex), () => new TextEncoder().encode(buildFEC(ex, "\t").text), "txt", null, { cat: "Comptabilité", lib: "Fichier des écritures comptables (FEC)", gen: { t: "fec" } }]
+    [fecFilename(ex), () => fecBytes(buildFEC(ex, "\t").text), "txt", null, { cat: "Comptabilité", lib: "Fichier des écritures comptables (FEC)", gen: { t: "fec" } }]
   ];
   for (const [name, f, k, alt, meta] of jobs) { try { const d = await archiveFile(name, f(), k, alt && alt(), meta); if (d && !d.error) n++; } catch (e) { console.warn(e); } }
   S.exCourant = keep; Store.touch(); if (!silent) toast(n + " document(s) générés et archivés dans Rapports › Documents."); render(); return n;
@@ -164,7 +164,7 @@ function genDocument(gen) {
     if (gen.t === "liasse") { const R = liasseReport(gen.k, ex, gen.i); return { title: "Liasse fiscale - " + (LIASSES[gen.k] || {}).lib, rec: R.rec, pdf: () => buildLiassePDF(gen.k, ex, gen.i), xlsx: () => buildXLSX(reportToSheets(liasseReport(gen.k, ex, gen.i))), name: base + "Liasse_" + gen.k + "_" + y }; }
     if (gen.t === "bal") { const sh = balanceSheets(ex); return { title: "Balance et grand livre " + y, sheets: sh, xlsx: () => buildXLSX(balanceSheets(ex)), name: base + "Balance_GrandLivre_" + y }; }
     if (gen.t === "facture") { const v = venteById(gen.id); if (!v) return null; return { title: DOC_LIB[v.type] + " " + (v.num || "brouillon"), html: invHTML(v), pdf: () => buildInvoicePDF(v, !!gen.fx), name: venteFile(v, gen.fx ? "fx" : "pdf").replace(/\.pdf$/, "") }; }
-    if (gen.t === "fec") { const f = buildFEC(ex, "\t"); return { title: "FEC " + y, text: f.text, txt: () => new TextEncoder().encode(f.text), name: fecFilename(ex).replace(/\.txt$/, "") }; }
+    if (gen.t === "fec") { const f = buildFEC(ex, "\t"); return { title: "FEC " + y, text: f.text, txt: () => fecBytes(f.text), name: fecFilename(ex).replace(/\.txt$/, "") }; }
     return null;
   });
 }

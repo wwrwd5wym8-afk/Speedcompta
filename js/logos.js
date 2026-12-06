@@ -129,7 +129,7 @@ Object.assign(ACT, {
   mxCpOk: () => { const c = UI._mxCp; const inp = document.getElementById("mxCpIn"); if (!c || !inp) return; const e = E.find(x => x.id === c.e); if (!e) return; const lock = mxLocked(e); if (lock) { toast(lock); return; }
     const v = String(inp.value || "").replace(/\s/g, "").split(/[^0-9A-Za-z]/)[0]; if (!/^\d{3,}[0-9A-Z]*$/.test(v)) { toast("Indiquez un numéro de compte (au moins 3 chiffres)."); return; } const nv = typeof pad6 === "function" && /^\d+$/.test(v) && v.length < 6 ? pad6(v) : v;
     if (nv === c.from) { mxPopClose(); return; } let n = 0; e.lignes.forEach(x => { if (x.id !== c.l && x.compte === c.from) { x.compte = nv; n++; } }); if (!n) { mxPopClose(); return; }
-    if (!(S.comptes || {})[nv] && typeof accLib === "function") { (S.comptes ||= {})[nv] = S.comptes[nv] || { lib: accLib(nv) }; }
+    if (!(S.comptes || {})[nv] && typeof accLib === "function") { (S.comptes ||= {})[nv] = S.comptes[nv] || accLib(nv); }
     saveEcr(e); if (typeof DATA_V !== "undefined") DATA_V++; mxPopClose(); toast("Contrepartie : " + c.from + " → " + nv + " (" + accLib(nv) + "). Modification enregistrée dans l'historique."); render(); },
   mxPopX: () => mxPopClose(),
   mxMenu: el => { const e = E.find(x => x.id === el.dataset.e); if (!e) return; const l = e.lignes.find(x => x.id === el.dataset.l) || {}; const b = scBrandLine(e, l); const raw = l.lib || e.libelle || "";

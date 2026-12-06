@@ -16,6 +16,12 @@ function removeEcr(id) { const i = E.findIndex(x => x.id === id); if (i < 0) ret
 function isLocked(e) { if (e.statut === "valide") return true; const x = exOf(e.date); return !!(x && x.cloture); }
 function canWriteAt(date) { const x = exOf(date); if (!x) return "Aucun exercice ne couvre la date " + frDate(date) + ". Créez l'exercice dans Paramètres."; if (x.cloture) return "L'exercice " + x.id + " est clôturé."; return ""; }
 
+/* Numéro définitif : une écriture repassée en brouillard puis revalidée reprend son ancien numéro (pas de rupture de séquence) */
+function scNum(e, x) {
+  const m = e.numOrig && String(e.numOrig).match(/(\d{6})$/);
+  if (m && (!e.numEx || e.numEx === x.id) && Number(m[1]) <= (S.seq[x.id] || 0) && !E.some(y => y !== e && y.statut === "valide" && y.num && y.num.slice(-6) === m[1] && y.date >= x.debut && y.date <= x.fin)) { e.num = e.journal + m[1]; delete e.numOrig; delete e.numEx; return e.num; }
+  S.seq[x.id] = (S.seq[x.id] || 0) + 1; e.num = e.journal + String(S.seq[x.id]).padStart(6, "0"); delete e.numOrig; delete e.numEx; return e.num;
+}
 /* Validation chronologique : numéro définitif + date de validation (inaltérabilité) */
 function validerJusqua(date, exId) {
   const x = S.exercices.find(v => v.id === exId); if (!x) return { n: 0, err: [] };
@@ -25,8 +31,7 @@ function validerJusqua(date, exId) {
     const t = ecrTotals(e);
     if (!t.ok) { err.push(e); continue; }
     if (e.lignes.some(l => !l.compte)) { err.push(e); continue; }
-    S.seq[x.id] = (S.seq[x.id] || 0) + 1;
-    e.num = e.journal + String(S.seq[x.id]).padStart(6, "0");
+    scNum(e, x);
     e.statut = "valide"; e.validDate = vd; n++; saveEcr(e);
   }
   if (n) Store.touch();
@@ -304,7 +309,27 @@ function genererDotations(ex) {
 /* ---------------- FEC ---------------- */
 const FEC_COLS = ["JournalCode", "JournalLib", "EcritureNum", "EcritureDate", "CompteNum", "CompteLib", "CompAuxNum", "CompAuxLib", "PieceRef", "PieceDate", "EcritureLib", "Debit", "Credit", "EcritureLet", "DateLet", "ValidDate", "Montantdevise", "Idevise"];
 const fecAmt = c => (c / 100).toFixed(2).replace(".", ",");
-const fecTxt = s => String(s || "").replace(/[\t|\r\n]/g, " ").trim();
+const fecTxt = s => String(s || "").replace(/[\t|\r\n]/g, " ").replace(/\s{2,}/g, " ").trim();
+/* une ligne du FEC : zones obligatoires toujours renseignées (libellés de secours), montants positifs, date de lettrage présente */
+function fecLibOf(v, n) { return v && typeof v === "object" ? (v.lib || "Compte " + n) : String(v || ("Compte " + n)); }
+function fecRow(e, l, j, num, vd) {
+  const t = l.aux ? tiersBy(l.aux) : null; let d = l.debit || 0, c = l.credit || 0; if (d < 0) { c -= d; d = 0; } if (c < 0) { d -= c; c = 0; }
+  const lib = l.lib || e.libelle || e.piece || (j && j.lib) || "Écriture " + num;
+  return [e.journal, (j && j.lib) || e.journal, num, fecDate(e.date), l.compte, fecLibOf(accLib(l.compte), l.compte), l.aux || "", l.aux ? (t ? t.nom : l.aux) : "", e.piece || num, fecDate(e.pieceDate || e.date), lib, fecAmt(d), fecAmt(c), l.lettre || "", l.lettre ? fecDate(l.dateLet || e.validDate || e.date) : "", vd, "", ""];
+}
+/* encodage du FEC : ISO 8859-15 par défaut (jeux admis par l'article A47 A-1 du LPF : ASCII, ISO 8859-15, EBCDIC), UTF-8 en option */
+const FEC_L9 = { "€": 0xA4, "Š": 0xA6, "š": 0xA8, "Ž": 0xB4, "ž": 0xB8, "Œ": 0xBC, "œ": 0xBD, "Ÿ": 0xBE };
+const FEC_TR = { "’": "'", "‘": "'", "‚": ",", "“": '"', "”": '"', "„": '"', "–": "-", "—": "-", "…": "...", "\u00A0": " ", "\u202F": " ", "•": "-", "™": "TM", "‰": "o/oo" };
+function fecEnc() { return (S && S.fecEnc) || "latin9"; }
+function fecBytes(text) {
+  if (fecEnc() === "utf8") return new TextEncoder().encode(text);
+  const out = []; for (const ch of String(text)) { const L9 = FEC_L9[ch]; if (L9) { out.push(L9); continue; } const tr = FEC_TR[ch]; if (tr) { for (const k of tr) out.push(k.charCodeAt(0)); continue; } const cp = ch.codePointAt(0);
+    if (cp < 0x80 || (cp >= 0xA0 && cp <= 0xFF && ![0xA4, 0xA6, 0xA8, 0xB4, 0xB8, 0xBC, 0xBD, 0xBE].includes(cp))) { out.push(cp); continue; }
+    const base = ch.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); const b = base.codePointAt(0); out.push(base.length === 1 && b < 0x80 ? b : 0x3F); }
+  return new Uint8Array(out);
+}
+/* lecture d'un FEC reçu : UTF-8 si valide, sinon ISO 8859-15 / Windows-1252 */
+function fecDecode(buf) { const b = new Uint8Array(buf); try { return new TextDecoder("utf-8", { fatal: true }).decode(b).replace(/^\uFEFF/, ""); } catch (e) { try { return new TextDecoder("iso-8859-15").decode(b); } catch (e2) { return new TextDecoder("windows-1252").decode(b); } } }
 function buildFEC(ex, sep = "\t") {
   const list = E.filter(e => e.date >= ex.debut && e.date <= ex.fin && e.statut === "valide").sort((a, b) => (a.journal === "AN" ? 0 : 1) - (b.journal === "AN" ? 0 : 1) || a.date.localeCompare(b.date) || (a.num || "").localeCompare(b.num || ""));
   const lines = [FEC_COLS.join(sep)];
@@ -312,7 +337,7 @@ function buildFEC(ex, sep = "\t") {
     const j = journalBy(e.journal) || { lib: e.journal };
     for (const l of e.lignes) {
       const t = l.aux ? tiersBy(l.aux) : null;
-      lines.push([e.journal, j.lib, e.num, fecDate(e.date), l.compte, accLib(l.compte), l.aux || "", t ? t.nom : "", e.piece || e.num, fecDate(e.pieceDate || e.date), l.lib || e.libelle, fecAmt(l.debit), fecAmt(l.credit), l.lettre || "", l.lettre ? fecDate(l.dateLet) : "", fecDate(e.validDate || e.date), "", ""].map(fecTxt).join(sep));
+      lines.push(fecRow(e, l, j, e.num, fecDate(e.validDate || e.date)).map(fecTxt).join(sep));
     }
   }
   return { text: lines.join("\r\n") + "\r\n", n: list.length, nl: lines.length - 1, brouillard: E.filter(e => e.date >= ex.debut && e.date <= ex.fin && e.statut !== "valide").length };
@@ -334,6 +359,9 @@ function fecChecks(ex) {
   const noCpt = list.filter(e => e.lignes.some(l => !l.compte || l.compte.length < 3)).length;
   C.push({ ok: noCpt === 0, lib: "Numéros de compte renseignés (3 caractères minimum)", det: noCpt ? noCpt + " écriture(s) concernée(s)." : "" });
   C.push({ ok: /^\d{9}$/.test(S.siren), lib: "SIREN du dossier renseigné (nom du fichier)", det: /^\d{9}$/.test(S.siren) ? "" : "Renseignez un SIREN à 9 chiffres dans Paramètres." });
+  const LG = {}; list.forEach(e => e.lignes.forEach(l => { if (l.lettre && l.lettre === l.lettre.toUpperCase()) { const k = l.compte + "|" + (l.aux || "") + "|" + l.lettre; LG[k] = (LG[k] || 0) + (l.debit || 0) - (l.credit || 0); } }));
+  const lgKo = Object.values(LG).filter(v => v).length; C.push({ ok: lgKo === 0, lib: "Lettrages équilibrés (EcritureLet)", det: lgKo ? lgKo + " groupe(s) de lettrage dont le solde n'est pas nul : délettrez puis relettrez." : "", warn: true });
+  const noLib = list.filter(e => e.statut === "valide" && e.lignes.some(l => !(l.lib || e.libelle))).length; C.push({ ok: noLib === 0, lib: "Libellés d'écriture renseignés (EcritureLib)", det: noLib ? noLib + " écriture(s) sans libellé : la référence de pièce est reprise à la place." : "", warn: true });
   const att = soldeMap(ex.debut, ex.fin); const s471 = sumPref(att, ["471"]);
   C.push({ ok: s471 === 0, lib: "Compte d'attente 471 soldé", det: s471 ? "Solde de " + eur(s471) + " € à reclasser." : "", warn: true });
   return C;
@@ -342,21 +370,23 @@ const fecFilename = ex => (S.siren || "000000000") + "FEC" + fecDate(ex.fin) + "
 function parseFEC(text) {
   text = text.replace(/^﻿/, "");
   const rows = text.split(/\r?\n/).filter(r => r.trim());
-  const sep = rows[0].includes("\t") ? "\t" : "|";
-  const H = rows[0].split(sep).map(h => h.trim().toLowerCase());
+  const sep = rows[0].includes("\t") ? "\t" : rows[0].includes("|") ? "|" : rows[0].includes(";") ? ";" : "\t";
+  const unq = v => { v = String(v || "").trim(); return v.length > 1 && v[0] === '"' && v[v.length - 1] === '"' ? v.slice(1, -1).replace(/""/g, '"').trim() : v; };
+  const H = rows[0].split(sep).map(h => unq(h).toLowerCase());
   const ix = n => H.indexOf(n.toLowerCase());
   const need = ["JournalCode", "EcritureNum", "EcritureDate", "CompteNum"]; for (const n of need) if (ix(n) < 0) throw new Error("Colonne " + n + " absente : ce fichier n'est pas un FEC valide.");
   const amt = s => cents(String(s || "0").replace(/\./g, "").replace(",", ".") || "0");
   const amtDot = s => { s = String(s || "0").trim(); return /,/.test(s) ? amt(s) : cents(s); };
-  const d8 = s => { s = String(s || "").trim(); return s.length === 8 ? s.slice(0, 4) + "-" + s.slice(4, 6) + "-" + s.slice(6, 8) : s; };
+  const d8 = s => { s = String(s || "").trim(); if (/^\d{8}$/.test(s)) return s.slice(0, 4) + "-" + s.slice(4, 6) + "-" + s.slice(6, 8); let m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/); if (m) return m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0"); m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[0] : s; };
   const groups = new Map(); const journaux = {}; const comptes = {}; const tiers = {};
   for (let i = 1; i < rows.length; i++) {
-    const c = rows[i].split(sep); const g = n => (ix(n) >= 0 ? (c[ix(n)] || "").trim() : "");
+    const c = rows[i].split(sep); const g = n => (ix(n) >= 0 ? unq(c[ix(n)]) : "");
     const k = g("JournalCode") + "|" + g("EcritureNum");
     let e = groups.get(k);
     if (!e) { e = { id: uid(), journal: g("JournalCode"), date: d8(g("EcritureDate")), piece: g("PieceRef"), pieceDate: d8(g("PieceDate")) || d8(g("EcritureDate")), libelle: g("EcritureLib"), statut: g("ValidDate") ? "valide" : "brouillard", validDate: d8(g("ValidDate")), num: g("EcritureNum"), tag: "IMPORT", lignes: [] }; groups.set(k, e); }
     let d = 0, cr = 0;
-    if (ix("Debit") >= 0) { d = amtDot(g("Debit")); cr = amtDot(g("Credit")); } else if (ix("Montant") >= 0) { const mt = amtDot(g("Montant")); if (/^c/i.test(g("Sens"))) cr = mt; else d = mt; }
+    if (ix("Debit") >= 0) { d = amtDot(g("Debit")); cr = amtDot(g("Credit")); } else if (ix("Montant") >= 0) { const mt = amtDot(g("Montant")); if (/^(c|-)/i.test(g("Sens"))) cr = mt; else d = mt; }
+    if (d < 0) { cr -= d; d = 0; } if (cr < 0) { d -= cr; cr = 0; }
     e.lignes.push({ id: uid(), compte: g("CompteNum"), aux: g("CompAuxNum"), lib: g("EcritureLib"), debit: d, credit: cr, lettre: g("EcritureLet"), dateLet: d8(g("DateLet")), pointe: "" });
     journaux[g("JournalCode")] = g("JournalLib") || g("JournalCode");
     if (g("CompteLib")) comptes[g("CompteNum")] = g("CompteLib");

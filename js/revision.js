@@ -182,7 +182,7 @@ function jsCell(j, mo, ex) {
 function validerJournalMois(j, mo, ex) {
   const list = E.filter(e => e.journal === j && e.date.slice(0, 7) === mo && e.statut !== "valide" && e.date >= ex.debut && e.date <= ex.fin).sort((a, b) => a.date.localeCompare(b.date));
   const err = []; let n = 0; const vd = todayISO();
-  for (const e of list) { const t = ecrTotals(e); if (!t.ok || e.lignes.some(l => !l.compte)) { err.push(e); continue; } S.seq[ex.id] = (S.seq[ex.id] || 0) + 1; e.num = e.journal + String(S.seq[ex.id]).padStart(6, "0"); e.statut = "valide"; e.validDate = vd; n++; saveEcr(e); }
+  for (const e of list) { const t = ecrTotals(e); if (!t.ok || e.lignes.some(l => !l.compte)) { err.push(e); continue; } scNum(e, ex); e.statut = "valide"; e.validDate = vd; n++; saveEcr(e); }
   Store.touch(); return { n, err };
 }
 function jrnSynth(stc) {

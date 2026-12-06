@@ -54,7 +54,7 @@ async function ux2Refresh() { const d = ux2Spin("Actualisation…"); d.className
 /* ---------- 3. préparation des exports ---------- */
 let UX2_OK = false;
 const UX2_TXT = /pdf|excel|xlsx?\b|csv|exporter|export\b|imprimer|impression|télécharger|⇩|⤓|comptes annuels|liasse|fec\b|plaquette/i;
-function ux2IsExp(b) { if (!b || b.closest("#ux2Load,#exoPop,#oiPop,.mx-pop,nav,.rail,[role=tab],.tabs,.seg,.ws-bar,.sp-bar,.pb-tabs,.ux2-h") || b.matches("input,select,label,[role=tab]")) return false; const a = (b.dataset && b.dataset.act) || ""; const t = ((b.textContent || "") + " " + (b.title || "")).trim();
+function ux2IsExp(b) { if (!b || b.matches(".modal-bg,.modal,[data-act=modalBg]") || b.querySelector("input,select,textarea,button,.modal") || b.closest("#ux2Load,#exoPop,#oiPop,.mx-pop,nav,.rail,[role=tab],.tabs,.seg,.ws-bar,.sp-bar,.pb-tabs,.ux2-h") || b.matches("input,select,label,[role=tab]")) return false; const a = (b.dataset && b.dataset.act) || ""; const t = ((b.textContent || "") + " " + (b.title || "")).trim();
   if (/^(go|navGroup|menu|closeModal|tab|spTab|brTab|edCol|wm|exo|oiMenu|ux2|lgEd|fiscEd|acp|ci|mx|tlg)/.test(a) || /▾|▼/.test(t) || /Menu$|Toggle$|Open$/.test(a)) return false;
   return /Pdf|pdf|Xls|xls|Csv|csv|Excel|Print$|^print|Export|export|Fec$|Dl$|Download|download/.test(a) || (a && UX2_TXT.test(t)) || (b.tagName === "A" && b.hasAttribute("download")); }
 function ux2Loader(title) { const d = document.createElement("div"); d.id = "ux2Load"; d.className = "exo-veil"; d.innerHTML = `<div class="ux2-l" role="status" aria-live="polite"><div class="ux2-ring" aria-hidden="true"></div><b>${esc(title || "Préparation du document")}</b><span class="ux2-step">Enregistrement de vos dernières modifications…</span><div class="ux2-bar"><i></i></div></div>`; document.body.appendChild(d); return d; }
@@ -65,7 +65,7 @@ async function ux2Run(b) { const dur = Math.max(600, Math.min(6000, Number(ux2Cf
   for (let i = 1; i < steps.length; i++) { await new Promise(r => setTimeout(r, dur / steps.length)); st.textContent = steps[i]; if (i === 1) { try { if (typeof DATA_V !== "undefined") DATA_V++; } catch (e) { } } }
   await new Promise(r => setTimeout(r, dur / steps.length)); d.remove();
   UX2_OK = true; try { if (typeof EXO_OK !== "undefined") EXO_OK = true; if (typeof scReclick === "function") scReclick(b); else if (b.isConnected) b.click(); } finally { UX2_OK = false; try { if (typeof EXO_OK !== "undefined") EXO_OK = false; } catch (e) { } } }
-document.addEventListener("click", ev => { if (UX2_OK || ux2Cfg().load === "0" || document.getElementById("ux2Load")) return; const b = ev.target.closest && ev.target.closest("button, a.btn, a[download], [data-act]"); if (!b || !ux2IsExp(b)) return;
+document.addEventListener("click", ev => { if (UX2_OK || ux2Cfg().load === "0" || document.getElementById("ux2Load")) return; if (ev.target.closest && ev.target.closest("input,select,textarea,label,option")) return; const b = ev.target.closest && ev.target.closest("button, a.btn, a[download], [data-act]"); if (!b || !ux2IsExp(b)) return;
   /* la fenêtre « Options du PDF » passe en premier : on attend son « Générer » */
   try { if (typeof exoIsPdf === "function" && typeof EXO_OK !== "undefined" && !EXO_OK && exoCfg().ask !== "0" && exoIsPdf(b) && (typeof edsReportView !== "function" || edsReportView(UI.view) || b.closest(".modal"))) return; } catch (e) { }
   ev.preventDefault(); ev.stopImmediatePropagation(); ux2Run(b); }, true);

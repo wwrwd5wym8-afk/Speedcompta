@@ -87,7 +87,7 @@ const LICACT = {
   licRedeemGo: async () => { const v = ($("#licIn") || {}).value || ""; if (!v.trim()) { toast("Saisissez votre code d'activation."); return; } const r = await licRedeem(v); if (r.err) { toast(r.err); return; } toast("Accès activé ✓ Bienvenue !"); UI.access = Object.assign({}, UI.access || {}, licAccessFor(r.l), { auto: false }); UI._blk = null; setTimeout(() => location.reload(), 900); }
 };
 let licQT; document.addEventListener("input", ev => { if (!ev.target.dataset || !ev.target.dataset.licq) return; clearTimeout(licQT); const v = ev.target.value; licQT = setTimeout(() => { UI.sub.lic.q = v; render(); }, 220); });
-const LICCHG = { licD: el => { const d = UI.modal.d; d[el.dataset.f] = el.type === "checkbox" ? el.checked : el.value; if (el.dataset.f === "offre") { const o = venteCfg().offres.find(x => x.id === el.value) || {}; d.maxSoc = o.maxSoc ?? (o.id === "essentiel" ? 1 : o.id === "pro" ? 3 : ""); if (UI.modal.type === "licNew") d.duree = o.periode === "an" ? "a1" : o.periode === "unique" ? "vie" : "m1"; } render(); } };
+const LICCHG = { licD: el => { const d = UI.modal.d; d[el.dataset.f] = el.type === "checkbox" ? el.checked : el.value; if (el.dataset.f === "offre") { const o = venteCfg().offres.find(x => x.id === el.value) || {}; d.maxSoc = o.maxSoc ?? (o.id === "essentiel" ? 1 : o.id === "pro" ? 3 : ""); if (UI.modal.type === "licNew") d.duree = o.periode === "an" ? "a1" : o.periode === "unique" ? "vie" : "m1"; } if (["offre", "duree", "statut", "essai"].includes(el.dataset.f)) render(); } };
 const _rmLIC = renderModal;
 renderModal = function () {
   const M = UI.modal; const V = venteCfg();
