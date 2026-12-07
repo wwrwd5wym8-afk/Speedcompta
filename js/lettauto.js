@@ -39,12 +39,14 @@ function letAutoRun() { if (LTA.busy) return; const L = [...LTA.q]; LTA.q.clear(
 function letAutoAll() { const A = new Set(); flat().forEach(({ l }) => { if (l.aux && /^4[01]/.test(l.compte) && !l.lettre) A.add(l.aux); }); LTA.busy = 1; let n = 0; try { A.forEach(a => { n += letAutoTiers(a); }); } finally { LTA.busy = 0; } if (n) Store.touch(); return n; }
 /* comptes d'attente : un règlement bancaire passé en 471 (tiers inconnu) est affecté au tiers de la facture
    de même montant, puis lettré. Seulement si l'opération est unique (ou si le nom du tiers figure dans le libellé). */
-const LTA_ATT = /^47[0-9]/;
+/* comptes d'attente (47x) et comptes collectifs clients / fournisseurs saisis sans tiers (401, 411…) */
+const LTA_ATT = /^(47[0-9]|40|41)/;
+const letSameKind = (a, b) => !/^4[01]/.test(a) || a.slice(0, 2) === b.slice(0, 2);
 function letAttOpen() { return flat().filter(x => LTA_ATT.test(x.l.compte) && !x.l.aux && !x.l.lettre && !x.l.letSkip && (x.l.debit || x.l.credit) && x.e.lignes.some(z => /^5/.test(z.compte)) && x.e.statut !== "valide" && !(typeof isLocked === "function" && isLocked(x.e))); }
 function letFromAtt(aux) { let n = 0; const t = typeof tiersBy === "function" ? tiersBy(aux) : null; const nom = String((t && t.nom) || "").toUpperCase();
   const inv = flat().filter(x => x.l.aux === aux && /^4[01]/.test(x.l.compte) && !x.l.lettre && !x.l.letSkip && (x.l.debit || x.l.credit) && !x.e.lignes.some(z => /^5/.test(z.compte)));
   for (const f of inv) { const mt = f.l.debit || f.l.credit; const want = f.l.credit ? "debit" : "credit"; /* facture fournisseur au crédit 401 → règlement au débit ; client à l'inverse */
-    const C = letAttOpen().filter(x => x.l[want] === mt && x.e.date >= addDaysISO(f.e.date, -45)); if (!C.length) continue;
+    const C = letAttOpen().filter(x => x.l[want] === mt && letSameKind(x.l.compte, f.l.compte) && x.e.date >= addDaysISO(f.e.date, -45)); if (!C.length) continue;
     const named = nom.length > 2 ? C.filter(x => ((x.e.libelle || "") + " " + (x.l.lib || "")).toUpperCase().includes(nom.split(/\s+/)[0])) : []; const pick = named.length === 1 ? named[0] : C.length === 1 ? C[0] : null; if (!pick) continue;
     const old = pick.l.compte; pick.l.compte = f.l.compte; pick.l.aux = aux; pick.l.reaf = { de: old, at: new Date().toISOString(), by: letWho(), auto: 1 }; (pick.e.hv ||= []).push({ at: new Date().toISOString(), by: letWho(), what: "Affectation automatique du compte d'attente " + old + " au tiers " + aux + " (lettrage)" }); saveEcr(pick.e);
     letLog({ aux, compte: f.l.compte, why: "compte d'attente " + old + " affecté au tiers", n: 1, auto: 1, att: 1 }); n++; }
@@ -52,7 +54,7 @@ function letFromAtt(aux) { let n = 0; const t = typeof tiersBy === "function" ? 
 const addDaysISO = (d, k) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() + k); return x.toISOString().slice(0, 10); };
 /* une opération bancaire passée en compte d'attente : chercher la facture ouverte unique de même montant */
 function letAttToInvoice(e) { let n = 0; e.lignes.filter(l => LTA_ATT.test(l.compte) && !l.aux && !l.lettre && (l.debit || l.credit)).forEach(l => { const mt = l.debit || l.credit; const want = l.debit ? "credit" : "debit";
-    const C = flat().filter(x => /^4[01]/.test(x.l.compte) && x.l.aux && !x.l.lettre && !x.l.letSkip && x.l[want] === mt && !x.e.lignes.some(z => /^5/.test(z.compte)) && x.e.date <= addDaysISO(e.date, 45)); const txt = ((e.libelle || "") + " " + (l.lib || "")).toUpperCase();
+    const C = flat().filter(x => /^4[01]/.test(x.l.compte) && x.l.aux && !x.l.lettre && !x.l.letSkip && x.l[want] === mt && letSameKind(l.compte, x.l.compte) && !x.e.lignes.some(z => /^5/.test(z.compte)) && x.e.date <= addDaysISO(e.date, 45)); const txt = ((e.libelle || "") + " " + (l.lib || "")).toUpperCase();
     const named = C.filter(x => { const t = tiersBy(x.l.aux); const w = String((t && t.nom) || "").toUpperCase().split(/\s+/)[0]; return w.length > 2 && txt.includes(w); }); const pick = named.length === 1 ? named[0] : C.length === 1 ? C[0] : null;
     if (pick && e.statut !== "valide" && !(typeof isLocked === "function" && isLocked(e))) { const old = l.compte; l.compte = pick.l.compte; l.aux = pick.l.aux; l.reaf = { de: old, at: new Date().toISOString(), by: letWho(), auto: 1 }; (e.hv ||= []).push({ at: new Date().toISOString(), by: letWho(), what: "Affectation automatique du compte d'attente " + old + " au tiers " + pick.l.aux }); n++; LTA.q.add(pick.l.aux); } });
   return n; }
