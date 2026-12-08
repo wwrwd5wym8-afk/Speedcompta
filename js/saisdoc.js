@@ -11,7 +11,7 @@
      catégories, corrections appliquées aux factures du même tiers, comptabilisation groupée,
      corbeille avec restauration (suppression définitive réservée à l'éditeur)
    ========================================================================== */
-const SD_DEF = { depot: "1", auto: "0", seuil: 80, immo: "1", immoSeuil: 50000, tvaNd: "1", vehic: "tourisme", autoliq: "1", learn: "1", tiersAuto: "1", propag: "1" };
+const SD_DEF = { depot: "1", auto: "1", numAuto: "1", seuil: 80, immo: "1", immoSeuil: 50000, tvaNd: "1", vehic: "tourisme", autoliq: "1", learn: "1", tiersAuto: "1", propag: "1" };
 function sdCfg() { return Object.assign({}, SD_DEF, (S && S.sdCfg) || {}); }
 const sdNorm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’']/g, " ");
 const sdKey = s => sdNorm(s).replace(/\b(sas|sarl|sa|eurl|sasu|sci|snc|selarl|ets|ste|societe|groupe|france|fr)\b/g, "").replace(/[^a-z0-9]+/g, " ").trim().slice(0, 40);
@@ -24,7 +24,7 @@ const SD_CAT0 = [
   ["st", "Sous-traitance", "#E0E7FF", "611000", "A"], ["presta", "Prestations et études", "#E7E5FF", "604000", "A"],
   ["alim", "Alimentaire et repas", "#FADBD8", "625700", "A"], ["ass", "Assurance", "#DDE3FB", "616000", "A", 0],
   ["bur", "Bureaux et fournitures", "#FBF1C7", "606400", "A"], ["equip", "Petit équipement et outillage", "#F7EDC0", "606300", "A"],
-  ["depl", "Déplacements", "#D4F5EA", "625100", "A"], ["hotel", "Hébergement", "#D9F3EC", "625100", "A"], ["carb", "Carburant", "#E3F2DF", "606100", "A"],
+  ["depl", "Déplacements", "#D4F5EA", "625100", "A"], ["peage", "Péages et stationnement", "#D6F2E6", "625100", "A"], ["hotel", "Hébergement", "#D9F3EC", "625100", "A"], ["carb", "Carburant", "#E3F2DF", "606100", "A"],
   ["energ", "Énergie et eau", "#E6F4D7", "606100", "A"], ["tel", "Télécom et internet", "#DCEBFA", "626000", "A"], ["poste", "Frais postaux et envois", "#E2EEF8", "626000", "A"],
   ["loyer", "Loyer", "#F3E1F5", "613200", "A"], ["charg", "Charges locatives", "#F1E6F4", "614000", "A"], ["loc", "Locations de matériel et véhicules", "#EFE3F7", "613500", "A"], ["cb", "Crédit-bail", "#ECE1F6", "612200", "A"],
   ["entr", "Entretien et réparations", "#E9F0DA", "615000", "A"],
@@ -44,7 +44,7 @@ const SD_R = [
   [/\b(carburant|gazole|gasoil|diesel|sp ?95|sp ?98|sans plomb|e10|e85|superethanol|adblue)\b|station[ -]service|total ?energies? (relais|station|access)|\besso\b|\bavia\b/, "carb", { carb: 1 }],
   [/\b(edf|engie|enercoop|ekwateur|direct energie|grdf|enedis|electricite|kwh|gaz naturel|fioul|ilek|vattenfall|totalenergies electricite)\b/, "energ"], [/\b(veolia|suez|saur|eau de paris|consommation d eau|assainissement)\b/, "energ"],
   [/\b(orange|sfr|bouygues telecom|free pro|free mobile|freebox|nordnet|telephone|telephonie|forfait mobile|fibre|internet pro|ligne fixe|standard telephonique|ringover|aircall)\b/, "tel"],
-  [/\b(la poste|colissimo|chronopost|lettre recommandee|recommande|affranchissement|timbres?|dhl|ups|fedex|dpd|gls|mondial relay|sendcloud|boxtal)\b/, "poste"],
+  [/\b(la poste|colissimo|chronopost|lettre recommandee|recommande|affranchissement|timbres?|mondial relay|sendcloud|boxtal)\b/, "poste"],
   [/\b(loyer|bail commercial|quittance|avis d echeance|foncia|nexity|citya|square habitat|orpi gestion)\b/, "loyer"], [/\b(charges locatives|charges de copropriete|syndic)\b/, "charg"],
   [/\b(credit[ -]bail|leasing financier|loyer de credit[ -]bail)\b/, "cb"],
   [/\b(location (de )?(materiel|vehicule|engin|nacelle|photocopieur|copieur|voiture|utilitaire)|\blld\b|loueur|kiloutou|loxam|hertz|europcar|\bavis\b location|sixt|\bada\b|rent a car|leasys|arval|ayvens|ald automotive)\b/, "loc"],
@@ -54,15 +54,15 @@ const SD_R = [
   [/\b(expert[ -]comptable|cabinet comptable|expertise comptable|commissaire aux comptes|tenue comptable|bilan annuel|lettre de mission|paie externalisee|gestion de la paie)\b/, "fin"],
   [/\b(avocats?|selarl d avocats|cabinet d avocats|conseil juridique|juriste|protection juridique|honoraires? d avocat|contentieux|redaction (de |d )?(contrat|statuts|acte)s?|mise en demeure)\b/, "jur"],
   [/\b(notaire|huissier|commissaire de justice|greffe|infogreffe|kbis|formalites|annonce legale|annonces legales|depot des comptes|legalstart|captain contrat|inpi)\b/, "actes"],
-  [/\b(publicite|annonce|campagne|google ads|facebook ads|meta platforms|linkedin ads|flyers?|imprimerie|vistaprint|cartes de visite|salon professionnel|stand|sponsoring|signaletique|enseigne|goodies|objets publicitaires)\b/, "pub"],
+  [/\b(publicite|annonce|campagne|google ads|facebook ads|meta platforms|linkedin ads|flyers?|imprimerie|vistaprint|cartes de visite|salon professionnel|stand|charte graphique|identite visuelle|graphiste|creation (de |du )?logo|logo|webdesign|site (internet|web)|sponsoring|signaletique|enseigne|goodies|objets publicitaires)\b/, "pub"],
   [/\b(cadeaux?|coffrets?|panier garni|chocolats? offerts?)\b/, "cad", { cad: 1 }],
-  [/\b(transport de marchandises|messagerie|fret|affretement|transporteur|geodis|schenker|kuehne|xpo logistics|dachser|heppner)\b/, "trans"],
+  [/\b(transport de marchandises|transport international|transport (de |des )?colis|colis export|export|dhl|ups|fedex|tnt|dpd|gls|messagerie|fret|affretement|transporteur|geodis|schenker|kuehne|xpo logistics|dachser|heppner)\b/, "trans"],
   [/\b(sncf|ouigo|tgv|ter|air france|easyjet|ryanair|transavia|vueling|lufthansa|billet d avion|billet de train|taxi|uber(?! eats)|bolt|g7|vtc|heetch|blablacar)\b/, "depl", { pax: 1 }],
-  [/\b(peage|vinci autoroutes|sanef|aprr|area|asf|cofiroute|parking|indigo|q park|effia|onepark|stationnement)\b/, "depl"],
-  [/\b(hotel|ibis|novotel|mercure|accor|booking|airbnb|kyriad|campanile|b&b hotels?|best western|premiere classe|nuitee|hebergement)\b/, "hotel"],
+  [/\b(peage|vinci autoroutes|sanef|aprr|area|asf|cofiroute|parking|indigo|q park|effia|onepark|stationnement)\b/, "peage"],
+  [/\b(hotel|ibis|novotel|mercure|accor|booking|airbnb|kyriad|campanile|b&b hotels?|best western|premiere classe|nuitee|hebergement|ubernachtung|uebernachtung|overnight|accommodation|room night)\b/, "hotel"],
   [/\b(restaurant|brasserie|bistrot?|traiteur|pizzeria|mcdonald|burger king|kfc|sushi|deliveroo|uber eats|just eat|repas|dejeuner|diner|boulangerie|patisserie|cafe|bar tabac|cantine|sandwich)\b/, "alim"],
   [/\b(papeterie|fournitures de bureau|lyreco|bureau vallee|office depot|jpg|top office|raja|cartouches?|toners?|ramettes?|stylos?|enveloppes|classeurs?|agendas?)\b/, "bur"],
-  [/\b(outillage|outils?|leroy merlin|castorama|brico depot|bricomarche|mr bricolage|wurth|manutan|petit materiel|consommables|quincaillerie|visserie|equipements? de protection|epi)\b/, "equip"],
+  [/\b(outillage|outils?|leroy merlin|castorama|brico depot|bricomarche|mr bricolage|wurth|manutan|petit materiel|consommables|quincaillerie|visserie|equipements? de protection|epi|perceuse|visseuse|ecran|moniteur|imprimante|clavier|souris|webcam|casque|disque dur|cle usb|cables?|chargeur|hub usb)\b/, "equip"],
   [/\b(logiciels?|licences?|abonnement (mensuel|annuel)|saas|microsoft 365|office 365|google workspace|g suite|adobe|canva|notion|slack|zoom|dropbox|salesforce|hubspot|shopify|wix|squarespace|sage|cegid|quickbooks|ovh|ovhcloud|ionos|o2switch|gandi|hostinger|aws|amazon web services|heroku|github|atlassian|jira|openai|chatgpt|anthropic|claude|mailchimp|brevo|sendinblue|calendly|docusign|yousign|nom de domaine|hebergement web|serveur dedie|cloud)\b/, "log"],
   [/\b(frais bancaires|commission(s)? (bancaires?|d intervention|de mouvement)|agios|cotisation carte|tenue de compte|frais de tenue|frais de virement|interets debiteurs|releve de frais)\b/, "bank", { notva: 1 }],
   [/\b(qonto|shine|bnp paribas|credit agricole|societe generale|lcl|caisse d epargne|banque populaire|credit mutuel|cic|boursorama|revolut|stripe|sumup|paypal|lydia pro|la banque postale|hsbc)\b/, "bank", { notva: 1, vend: 1 }],
@@ -72,7 +72,7 @@ const SD_R = [
   [/\b(interim|travail temporaire|adecco|manpower|randstad|synergie|start people|crit|proman|gojob|staffme)\b/, "interim"],
   [/\b(sous[ -]traitance|sous[ -]traitant)\b/, "st"],
   [/\b(prestation de services?|etude|developpement web|graphisme|design graphique|conseil en|consultant|consulting|audit (energetique|informatique)|traduction)\b/, "presta"],
-  [/\b(marchandises?|achat pour revente|grossiste|metro cash|promocash|transgourmet|centrale d achat)\b/, "mar"],
+  [/\b(marchandises?|achat pour revente|pour revente|for resale|resale|revente|grossiste|metro cash|promocash|transgourmet|centrale d achat)\b/, "mar"],
   [/\b(matieres? premieres?|acier|toles?|aluminium|inox|bois de construction|planches?|farine|tissus?|resines?|composants electroniques|granules)\b/, "mat"],
   [/\b(emballages?|cartons?|palettes?|films? etirables?|sacs? kraft)\b/, "appro"],
   [/\b(cfe|cotisation fonciere|taxe fonciere|impots\.gouv|dgfip|droits d enregistrement|taxe sur les vehicules|tvs|vignette)\b/, "taxe", { notva: 1 }],
@@ -102,7 +102,15 @@ const SD_NAF = [[/^47\.?30/, "carb"], [/^35/, "energ"], [/^36|^37/, "energ"], [/
 /* ---------- texte de la pièce ---------- */
 function sdDesig(it) { return sdDesigA(it).map(x => x.d); }
 function sdDesigA(it) { const inv = it.inv || {}; const D = (inv.lignes || []).filter(l => l.des).map(l => ({ d: l.des, a: Math.abs(l.ht || 0) })); if (D.length) return D;
-  const t = String(it.text || ""); const out = []; t.split(/\n/).forEach(l => { const x = l.trim(); if (x.length < 6 || out.length >= 25) return; if (/total|t\.?v\.?a|sous[- ]total|net a payer|net à payer|acompte|deja regle|déjà réglé|reste a payer|montant|base h|iban|bic|capital|siret|siren|page \d|rcs|echeance|échéance|reglement|règlement|penalit|indemnit/i.test(x)) return; if (!/[a-zA-ZÀ-ÿ]{4}/.test(x)) return; const am = typeof amountsIn === "function" ? amountsIn(x) : []; if (!am.length) return; out.push({ d: x.replace(/\s{2,}/g, " ").replace(/-?\d[\d \u00a0.]*,\d{2}\s*(€|eur)?/gi, "").trim(), a: Math.abs(am[am.length - 1] || 0) }); }); return out; }
+  const t = String(it.text || ""); const out = []; t.split(/\n/).forEach(l => { const x = l.trim(); if (x.length < 6 || out.length >= 25) return; if (/total|t\.?v\.?a|\bvat\b|mwst|reverse|sous[- ]total|net a payer|net à payer|acompte|deja regle|déjà réglé|reste a payer|montant|base h|iban|bic|capital|siret|siren|page \d|rcs|echeance|échéance|reglement|règlement|penalit|indemnit/i.test(x)) return; if (!/[a-zA-ZÀ-ÿ]{4}/.test(x)) return; const am = typeof amountsIn === "function" ? amountsIn(x) : []; if (!am.length) return; out.push({ d: x.replace(/\s{2,}/g, " ").replace(/-?\d[\d \u00a0.]*,\d{2}\s*(€|eur)?/gi, "").trim(), a: Math.abs(am[am.length - 1] || 0) }); }); return out.some(x => x.a) ? out : sdBody(it); }
+/* désignations sans montant sur la ligne (pièce à une seule prestation) : corps du document entre l'en-tête et les totaux */
+function sdBody(it) { const L = String(it.text || "").split(/\n/).map(x => x.trim()).filter(Boolean); const out = []; const ht = Math.abs((typeof inboxTotals === "function" ? inboxTotals(it).ht : 0) || 1);
+  const isEnd = x => /^(total|montant|net|sous[- ]total|subtotal|amount|gesamt|netto|tva|t\.v\.a|vat|mwst)\b/i.test(x) && amountsIn(x).length; let end = L.findIndex(isEnd); if (end < 0) end = L.length;
+  let k0 = 1; for (let k = 1; k < Math.min(end, 12); k++) if (/facture|invoice|rechnung|avoir|note\s*(n|d'honoraires)|ticket|relev[ée]|avis d|re[çc]u|date|datum|n°|siret|siren/i.test(L[k])) k0 = k + 1; if (k0 >= end) k0 = 1;
+  for (let k = k0; k < end && out.length < 6; k++) { const x = L[k];
+    if (x.length < 5 || !/[a-zA-ZÀ-ÿ]{2}/.test(x)) continue; if (/siret|siren|tva\s*(intra|n°|:)|vat\s*(id|number|:)|ust-?id|n°\s*tva|facture|invoice|rechnung|avoir n|note n|ticket n|relev[ée] de|avis d|date|datum|client\s*:|p[ée]riode|t[ée]l[ée]phone|e-?mail|www\.|iban|bic|capital|rcs|\b\d{5}\b|\b(rue|avenue|bd|boulevard|quai|place|chemin|route|street|strasse|straße)\b|^\d+\s*(bis|ter)?\s|ireland|germany|luxembourg/i.test(x) || /^[A-ZÀ-Ý0-9 &'.-]+$/.test(x)) continue;
+    if (sdKey(x) === sdKey(S.nom)) continue; out.push({ d: x, a: ht }); }
+  return out.slice(0, 3); }
 function sdDesigOld(it) { const inv = it.inv || {}; const D = (inv.lignes || []).map(l => l.des).filter(Boolean); if (D.length) return D;
   const t = String(it.text || ""); const out = []; t.split(/\n/).forEach(l => { const x = l.trim(); if (x.length < 6 || out.length >= 25) return; if (/total|t\.?v\.?a|sous[- ]total|net a payer|net à payer|acompte|deja regle|déjà réglé|reste a payer|montant|base h|iban|bic|capital|siret|siren|page \d|rcs|echeance|échéance|reglement|règlement|penalit|indemnit/i.test(x)) return; if (!/[a-zA-ZÀ-ÿ]{4}/.test(x)) return; if (typeof amountsIn === "function" && !amountsIn(x).length) return; out.push(x.replace(/\s{2,}/g, " ").replace(/-?\d[\d  .]*,\d{2}\s*(€|eur)?/gi, "").trim()); }); return out; }
 function sdParty(it) { return ((it.sens === "V" ? it.inv.acheteur : it.inv.vendeur) || {}); }
@@ -162,22 +170,24 @@ function sdApply(it, force) {
   return it;
 }
 /* ---------- contrôles : bloquants (rien n'est passé) et avertissements ---------- */
+/* avertissements qui demandent un regard (les simples notes d'information ne bloquent pas l'automatique) */
+function sdWarnStop(it) { return (sdChecks(it).W || []).filter(w => !/passée automatiquement|récupérée|intégrée à la charge|numéro attribué automatiquement/i.test(w)); }
 function sdChecks(it) {
   const B = [], W = []; const T = inboxTotals(it); const cfg = sdCfg(); const inv = it.inv || {};
   if (it.sensDoute) B.push(it.sensDoute);
   if (!it.date) B.push("Date de la facture manquante.");
   if (it.date && it.date > addDays(todayISO(), 31)) W.push("Date dans le futur : vérifiez.");
-  if (!it.piece) W.push("Numéro de facture non trouvé.");
+  if (!it.piece) W.push("Numéro de facture non trouvé."); else if (it.pieceAuto && it.piece === it.pieceAuto) W.push("Pièce sans numéro : numéro attribué automatiquement (" + it.piece + ").");
   if (it.ech && it.date && it.ech < it.date) W.push("Échéance antérieure à la date de facture.");
   const okT = [0, 210, 550, 850, 1000, 2000];
   (it.lignes || []).forEach((l, i) => { const n = it.lignes.length > 1 ? " (ligne " + (i + 1) + ")" : "";
     if (!okT.includes(Number(l.taux))) B.push("Taux de TVA inconnu" + n + ".");
     if (Math.abs((l.tva || 0) - Math.round((l.ht || 0) * (l.taux || 0) / 10000)) > Math.max(3, Math.abs(l.ht || 0) * .002)) B.push("TVA incohérente avec la base et le taux" + n + " : " + eur(l.tva || 0) + " au lieu de " + eur(Math.round((l.ht || 0) * (l.taux || 0) / 10000)) + ".");
-    const cl = String(l.compte || "")[0]; if (it.sens === "V" ? cl !== "7" : !/[62]/.test(cl)) B.push("Compte " + (l.compte || "?") + " incompatible avec une facture " + (it.sens === "V" ? "client (classe 7 attendue)" : "fournisseur (classe 6 ou 2 attendue)") + n + ".");
+    const cl = String(l.compte || "")[0]; if (!/^4[01]9/.test(String(l.compte || "")) && (it.sens === "V" ? cl !== "7" : !/[62]/.test(cl))) B.push("Compte " + (l.compte || "?") + " incompatible avec une facture " + (it.sens === "V" ? "client (classe 7 attendue)" : "fournisseur (classe 6 ou 2 attendue)") + n + ".");
     const cat = sdCat(l.cat || (it.nc && it.nc.cat)); if (cat && cat.tx === 0 && l.tva) W.push("« " + cat.lib + " » est normalement sans TVA : vérifiez la TVA" + n + "."); });
   if (inv.ttc && Math.abs(T.ttc - inv.ttc) > 2 && !B.some(x => /total/.test(x))) B.push("Le total des lignes (" + eur(T.ttc) + ") ne correspond pas au TTC lu (" + eur(inv.ttc) + ").");
-  const nc = it.nc || {}; if (!it.ncOk && !it.ncLock && (nc.cat === "nc" || (nc.conf || 0) < (+cfg.seuil || 80))) B.push(nc.cat === "nc" ? "Nature non reconnue : choisissez la catégorie." : "Nature à confirmer (confiance " + (nc.conf || 0) + " %).");
-  if (it.autoliq) W.push("Autoliquidation : TVA due et déductible passée automatiquement (445200 / 445662).");
+  const nc = it.nc || {}; const acpt = (it.lignes || []).length && it.lignes.every(l => /^4[01]9/.test(String(l.compte || ""))); if (!acpt && !it.ncOk && !it.ncLock && (nc.cat === "nc" || (nc.conf || 0) < (+cfg.seuil || 80))) B.push(nc.cat === "nc" ? "Nature non reconnue : choisissez la catégorie." : "Nature à confirmer (confiance " + (nc.conf || 0) + " %).");
+  if (it.autoliq) { let ac = "445200 / 445662"; try { const c = it.alK && typeof alCfg === "function" ? alCfg()[it.alK] : null; if (c) ac = c.due + " / " + ((it.lignes || []).some(l => /^2/.test(l.compte || "")) ? c.immo : c.ded); } catch (e) { } W.push("Autoliquidation : TVA due et déductible passée automatiquement (" + ac + ")."); }
   (it.lignes || []).forEach(l => { if (l.nd === 1 && l.tva) W.push("TVA non récupérable (" + (sdCat(l.cat).lib || "") + ") : intégrée à la charge."); else if (l.nd > 0 && l.nd < 1 && l.tva) W.push("Carburant véhicule de tourisme : 80 % de la TVA récupérée."); });
   if ((it.lignes || []).some(l => l.cat === "cad") && T.ttc > 7300) W.push("Cadeaux : TVA récupérable seulement si la valeur unitaire est ≤ 73 € TTC.");
   return { B: [...new Set(B)], W: [...new Set(W)] };
@@ -211,13 +221,15 @@ async function sdAddFiles(kind, files) {
     try { cfg.autoTiers = false; cfg.auto = false; const before = XS.inbox.length; const tb = new Set(S.tiers); await inboxAddFile(f.name, new Uint8Array(await f.arrayBuffer())); const nt = S.tiers.filter(t => !tb.has(t)); if (nt.length) { S.tiers = S.tiers.filter(t => tb.has(t)); XS.inbox.slice(before).forEach(it => { if (nt.some(t => t.code === it.tiers)) it.tiers = ""; }); } XS.inbox.slice(before).forEach(it => { sdFix(it, kind); added.push(it); }); n += XS.inbox.length - before; }
     catch (e) { console.error(e); errs.push(f.name + " : " + (e.message || e)); } finally { Object.assign(cfg, sv); } }
   UI.sdBusy = ""; UI._sdAdding = false; let auto = 0;
-  if (sdCfg().auto === "1") added.forEach(it => { if (it.statut === "a_traiter" && !inboxCheck(it).length && !sdChecks(it).W.length && inboxPost(it, true)) auto++; });
+  if (sdCfg().auto === "1") added.forEach(it => { if (it.statut === "a_traiter" && !inboxCheck(it).length && !sdWarnStop(it).length && inboxPost(it, true)) auto++; });
   const ready = added.filter(it => it.statut === "a_traiter" && !inboxCheck(it).length).length;
   render(); toast(`${n} ${kind === "V" ? "facture(s) client" : "facture(s) fournisseur"} pré-comptabilisée(s) · ${ready} prête(s)${auto ? " · " + auto + " comptabilisée(s) automatiquement" : ""}${n - ready - auto > 0 ? " · " + (n - ready - auto) + " à vérifier" : ""}${errs.length ? " · " + errs.length + " illisible(s) : " + errs[0] : ""}.`);
 }
 function sdFix(it, kind) {
   const cfg = inboxCfg(); const me = sdWho(), at = new Date().toISOString();
-  it.dep = { k: kind, by: me, at }; it.hist = [{ at, by: me, a: "Déposée (" + (kind === "V" ? "facture client" : "facture fournisseur") + ")" }];
+  /* facture émise par la société (son SIREN seul en en-tête) déposée avec les achats : reclassée d'office en vente */
+  const moved = kind === "A" && it.inv && it.inv.emise; if (moved) kind = "V";
+  it.dep = { k: kind, by: me, at }; it.hist = [{ at, by: me, a: "Déposée (" + (kind === "V" ? "facture client" : "facture fournisseur") + ")" }]; if (moved) it.hist.push({ at, by: "Speedix", a: "Émise par votre société (SIREN " + S.siren + ") : reclassée en facture client." });
   const inv = it.inv; const our = S.siren || "";
   if (kind === "V" && it.sens !== "V") { const other = Object.assign({}, inv.vendeur || {}); const nom = sdClientName(it.text) || (inv.acheteur && inv.acheteur.nom) || ""; inv.acheteur = { nom: nom && sdKey(nom) !== sdKey(S.nom) ? nom : (other.nom && sdKey(other.nom) !== sdKey(S.nom) ? other.nom : nom), siren: other.siren || "", tva: other.tva || "", adresse: other.adresse || "" }; inv.vendeur = { nom: S.nom, siren: our }; it.sens = "V"; it.journal = cfg.journalV || "VT"; it.tiers = ""; }
   else if (kind === "A" && it.sens === "V") { it.sens = "A"; it.journal = cfg.journalA || "AC"; it.tiers = ""; it.sensDoute = "Votre SIREN figure comme émetteur : c'est sans doute une facture client. Déplacez-la vers les factures clients ou confirmez."; }
@@ -310,7 +322,7 @@ function sdCatsModal() { const C = sdCats(); const cols = ["#E5E7EB", "#FADBD8",
 (function () { const _rm = renderModal; renderModal = function () { const M = UI.modal; if (M && M.type === "sdCats") return sdCatsModal(); return _rm.apply(this, arguments); }; })();
 
 /* ---------- Comptabilité › Saisie (pièces) : cartes de dépôt + onglet « Saisie en masse » ---------- */
-const SD2PZ = { carb: "carburant", energ: "energie", tel: "telecom", poste: "poste", loyer: "loyer", charg: "loyer", alim: "restaurant", depl: "deplacement", hotel: "deplacement", ass: "assurance", fin: "honoraires", jur: "honoraires", actes: "honoraires", bur: "fournitures", immoinf: "informatique", log: "logiciel", pub: "pub", bank: "banque", entr: "entretien", st: "soustraitance", trans: "transport", equip: "outillage", cotis: "cotisation", taxe: "taxe", mar: "marchandises", vpres: "vente_serv", vmar: "vente_march" };
+const SD2PZ = { peage: "deplacement", carb: "carburant", energ: "energie", tel: "telecom", poste: "poste", loyer: "loyer", charg: "loyer", alim: "restaurant", depl: "deplacement", hotel: "deplacement", ass: "assurance", fin: "honoraires", jur: "honoraires", actes: "honoraires", bur: "fournitures", immoinf: "informatique", log: "logiciel", pub: "pub", bank: "banque", entr: "entretien", st: "soustraitance", trans: "transport", equip: "outillage", cotis: "cotisation", taxe: "taxe", mar: "marchandises", vpres: "vente_serv", vmar: "vente_march" };
 function sdPzSync(it) { const k = SD2PZ[(it.nc || {}).cat]; if (k && typeof pzNatBy === "function" && pzNatBy(k)) it.nat = k; it.cptWhy = ((it.nc || {}).why || []).join(", "); }
 (function () {
   if (typeof VIEWS.pieces === "function") { const _v = VIEWS.pieces; VIEWS.pieces = function () { if (!S || !ensureX()) return _v.apply(this, arguments); const st = PZ(); const cfg = sdCfg();
@@ -395,10 +407,11 @@ document.addEventListener("drop", ev => { const c = ev.target.closest && ev.targ
     const yn = (f, l, help) => `<label class="f">${l}<select class="in" data-ch="sdCfg" data-f="${f}"><option value="1" ${c[f] === "1" ? "selected" : ""}>Oui</option><option value="0" ${c[f] !== "1" ? "selected" : ""}>Non</option></select>${help ? `<small class="muted">${help}</small>` : ""}</label>`;
     const card = `<section class="panel" style="margin-bottom:14px"><div class="panel-h"><h2>⚡ Saisie : dépôt et pré-comptabilisation</h2></div><div class="panel-b"><div class="grid g2">
       ${yn("depot", "Afficher le dépôt de documents dans la saisie")}
-      ${yn("auto", "Comptabiliser automatiquement les pièces sans aucune anomalie", "Seules les pièces sans contrôle bloquant ni avertissement, nature confirmée ou certaine, sont passées dès le dépôt.")}
+      ${yn("auto", "Comptabiliser automatiquement les pièces sans aucune anomalie", "Seules les pièces sans contrôle bloquant ni avertissement, nature confirmée ou certaine, sont passées dès le dépôt. Les simples notes (autoliquidation passée, TVA carburant 80 %, numéro attribué) ne bloquent pas.")}
       <label class="f">Confiance minimale pour passer sans confirmation<select class="in" data-ch="sdCfg" data-f="seuil">${[[95, "95 % (très prudent)"], [90, "90 %"], [80, "80 % (recommandé)"], [70, "70 %"]].map(([v, l]) => `<option value="${v}" ${+c.seuil === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       ${yn("learn", "Apprendre de mes corrections", "La catégorie choisie pour un tiers est retenue pour ses prochaines factures.")}
       ${yn("propag", "Appliquer une correction aux autres pièces du même tiers en attente")}
+      ${yn("numAuto", "Attribuer un numéro aux pièces qui n'en ont pas", "Tickets et reçus sans numéro : référence SN + date + montant (ex. SN261126-30000), unique dans le dossier, pour un FEC complet.")}
       ${yn("tiersAuto", "Créer automatiquement les fournisseurs et clients inconnus", "Nom, SIREN, TVA intracommunautaire, adresse et IBAN repris de la facture.")}
       ${yn("immo", "Détecter les immobilisations")}
       <label class="f">Seuil d'immobilisation (HT)<input class="in num" data-ch="sdCfg" data-f="immoSeuil" value="${toIn(+c.immoSeuil)}"></label>
@@ -564,7 +577,7 @@ Object.assign(CHG, {
    montants sans centimes (« 750 € »), TVA ne portant que sur une partie (loyer + charges)
    ========================================================================== */
 const SD_TITLES = /^(quittance|avis d.?[ée]ch[ée]ance|note d.?honoraires|relev[ée]|facture|avoir|devis|bon de|ticket|re[çc]u|appel de|avis de|[ée]ch[ée]ancier|attestation|contrat|bulletin|note de|invoice|duplicata|page)(?![a-z])/i;
-function sdVendorFix(inv, text) {
+function sdVendorFix(inv, text) { if (inv.emise) return;
   const L = String(text || "").split(/\n/).map(x => x.trim()).filter(Boolean); const ours = sdKey((S && S.nom) || "");
   const bad = n => !n || n.length < 3 || SD_TITLES.test(n) || /:|\d{2}\/\d{2}\/\d{2,4}|^(date|p[ée]riode|locataire|client|factur[ée]|adresse|tel|t[ée]l[ée]phone|email|siret|siren|tva|total|montant)\b/i.test(n) || (ours && sdKey(n) === ours);
   const v = inv.vendeur ||= {}; if (!bad(v.nom)) return;
@@ -656,7 +669,7 @@ ACT.sdEDoc = el => { const e = E.find(x => x.id === el.dataset.id); if (!e) retu
 /* l'original de chaque pièce est conservé (GED / base) pour être revu tel quel */
 (function () {
   const _add = inboxAddFile; inboxAddFile = async function (name, bytes) { const before = (XS.inbox || []).length; const r = await _add.apply(this, arguments);
-    if (!UI._sdAdding && sdCfg().auto === "1") { let k = 0; (XS.inbox || []).slice(before).forEach(it => { try { if (it.statut === "a_traiter" && !inboxCheck(it).length && !sdChecks(it).W.length && inboxPost(it, true)) k++; } catch (e) { } }); if (k) setTimeout(() => toast(k + " pièce(s) sans anomalie comptabilisée(s) automatiquement ✓"), 400); }
+    if (!UI._sdAdding && sdCfg().auto === "1") { let k = 0; (XS.inbox || []).slice(before).forEach(it => { try { if (it.statut === "a_traiter" && !inboxCheck(it).length && !sdWarnStop(it).length && inboxPost(it, true)) k++; } catch (e) { } }); if (k) setTimeout(() => toast(k + " pièce(s) sans anomalie comptabilisée(s) automatiquement ✓"), 400); }
     for (const it of (XS.inbox || []).slice(before)) { if (it.src || it.orig) continue; const b = (UI.inBytes || {})[it.id]; if (!b) continue; try { const head = latin1(b.subarray(0, 5)); const mime = head.startsWith("%PDF") ? "application/pdf" : /^\xFF\xD8/.test(head) ? "image/jpeg" : /^\x89PNG/.test(head) ? "image/png" : /^\s*</.test(head) ? "text/xml" : "application/octet-stream"; it.orig = await gedPut(b, mime, it.nom); xSave("inbox", it); } catch (e) { console.warn("original", e); } }
     return r; };
   const _ib = inboxBytes; inboxBytes = async function (it) { try { return await _ib.apply(this, arguments); } catch (e) { if (it && it.orig) { const b = await gedGet({ store: it.orig }); (UI.inBytes ||= {})[it.id] = b; return b; } throw e; } };

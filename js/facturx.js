@@ -272,11 +272,16 @@ function findDates(t) {
   const out = []; let m; const re = /\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\b/g;
   while ((m = re.exec(t))) { let y = +m[3]; if (y < 100) y += 2000; const d = +m[1], mo = +m[2]; if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y > 2000 && y < 2100) out.push({ i: m.index, iso: `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}` }); }
   const re2 = /\b(\d{1,2})(?:er)?\s+(janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre)\s+(\d{4})\b/gi;
-  while ((m = re2.exec(t))) { const mo = MOISF[m[2].toLowerCase().replace("û", "u")]; if (mo) out.push({ i: m.index, iso: `${m[3]}-${String(mo).padStart(2, "0")}-${String(+m[1]).padStart(2, "0")}` }); }
+  while ((m = re2.exec(t))) { const mo = MOISF[m[2].toLowerCase().replace("û", "u")]; if (mo && +m[3] > 2000 && +m[3] < 2100) out.push({ i: m.index, iso: `${m[3]}-${String(mo).padStart(2, "0")}-${String(+m[1]).padStart(2, "0")}` }); }
+  const ME = { jan: 1, january: 1, januar: 1, feb: 2, february: 2, februar: 2, mar: 3, march: 3, "märz": 3, marz: 3, maerz: 3, apr: 4, april: 4, may: 5, mai: 5, jun: 6, june: 6, juni: 6, jul: 7, july: 7, juli: 7, aug: 8, august: 8, sep: 9, sept: 9, september: 9, oct: 10, october: 10, okt: 10, oktober: 10, nov: 11, november: 11, dec: 12, december: 12, dez: 12, dezember: 12 };
+  const MN = "jan(?:uary|uar)?|feb(?:ruary|ruar)?|mar(?:ch)?|m[äa]e?rz|apr(?:il)?|may|mai|june?|juni|july?|juli|aug(?:ust)?|sept?(?:ember)?|o[ck]t(?:ober)?|nov(?:ember)?|de[cz](?:ember)?";
+  const pushE = (i, d, mo, y) => { mo = ME[String(mo).toLowerCase()]; d = +d; y = +y; if (mo && d >= 1 && d <= 31 && y > 2000 && y < 2100 && !out.some(o => o.i === i)) out.push({ i, iso: `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}` }); };
+  const reE1 = new RegExp("\\b(" + MN + ")\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})\\b", "gi"); while ((m = reE1.exec(t))) pushE(m.index, m[2], m[1], m[3]);
+  const reE2 = new RegExp("\\b(\\d{1,2})(?:st|nd|rd|th|\\.)?\\s+(" + MN + ")\\.?,?\\s+(\\d{4})\\b", "gi"); while ((m = reE2.exec(t))) pushE(m.index, m[1], m[2], m[3]);
   const re3 = /\b(20\d{2})-(\d{2})-(\d{2})\b/g; while ((m = re3.exec(t))) out.push({ i: m.index, iso: m[0] });
   return out.sort((a, b) => a.i - b.i);
 }
-const AMT_RE = /(-?\d{1,3}(?:[   .]\d{3})*(?:,\d{2})|-?\d+(?:[.,]\d{2}))(?!\d)\s*(?:€|EUR|euros?)?/g;
+const AMT_RE = /(-?\d{1,3}(?:,\d{3})+\.\d{2}|-?\d{1,3}(?:[   .]\d{3})*(?:,\d{2})|-?\d+(?:[.,]\d{2}))(?!\d)\s*(?:€|EUR|euros?)?/g;
 const parseAmt = s => { s = s.replace(/[€\s  ]|EUR|euros?/gi, ""); if (/,\d{2}$/.test(s)) s = s.replace(/\./g, "").replace(",", "."); else if (/\.\d{2}$/.test(s)) s = s.replace(/,/g, ""); return Math.round(parseFloat(s) * 100); };
 function amountsIn(line) { const r = []; let m; AMT_RE.lastIndex = 0; while ((m = AMT_RE.exec(line))) { const v = parseAmt(m[1]); if (!isNaN(v)) r.push(v); } return r; }
 function parseInvoiceText(text) {
@@ -290,19 +295,21 @@ function parseInvoiceText(text) {
   const others = cand.filter(x => !ours.has(x)); const vs = others[0] || "";
   inv.vendeur.siren = vs; inv.vendeur.siret = sirets.find(x => x.startsWith(vs)) || ""; inv.vendeur.tva = tvas.find(x => x.endsWith(vs)) || tvas.find(x => !ours.has(x.slice(4))) || "";
   if (cand.some(x => ours.has(x))) inv.acheteur.siren = S.siren;
+  /* pièce émise par la société elle-même (son SIREN en en-tête, aucun autre émetteur) : facture de vente */
+  { const hd = t.split(/\n/).slice(0, 6).join(" ").replace(/\s/g, ""); if (S.siren && !vs && hd.includes(S.siren)) { inv.emise = true; inv.vendeur = { nom: S.nom, siren: S.siren }; inv.acheteur = { siren: "", nom: typeof sdClientName === "function" ? sdClientName(t) : "" }; } }
   // numéro
-  const numRe = /(?:facture|invoice|avoir|n°\s*de\s*facture|num[ée]ro\s*(?:de\s*)?(?:facture|pi[eè]ce)?)\s*(?:n[°o]\.?|no\.?|num[ée]ro|#|:)?\s*[:#]?\s*([A-Z0-9][A-Z0-9\-\/_.]{2,24})/gi; let m;
+  const numRe = /(?:rechnung|invoice\s*(?:number|no\.?|#)|facture|invoice|avoir|n°\s*de\s*facture|num[ée]ro\s*(?:de\s*)?(?:facture|pi[eè]ce)?)\s*(?:n[°o]\.?|no\.?|nr\.?|num[ée]ro|number|nummer|#|:)?\s*[:#]?\s*([A-Z0-9][A-Z0-9\-\/_.]{2,24})/gi; let m;
   while ((m = numRe.exec(t))) { const v = m[1]; if (/\d/.test(v) && !/^\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4}$/.test(v) && !/^(du|date)$/i.test(v)) { inv.num = v.replace(/[.:]$/, ""); break; } }
   // dates
   const dates = findDates(t);
   const near = (kw) => { const re = new RegExp(kw, "i"); for (let k = 0; k < lines.length; k++) if (re.test(lines[k])) { const d = findDates(lines[k]).concat(findDates(lines[k + 1] || "")); if (d.length) return d[0].iso; } return ""; };
-  inv.date = near("date\\s*(de\\s*)?(la\\s*)?(facture|facturation|d'émission|émission)|facture\\s*du|date\\s*:") || (dates[0] || {}).iso || "";
+  inv.date = near("date\\s*(de\\s*)?(la\\s*)?(facture|facturation|d'émission|émission)|facture\\s*du|date\\s*:|invoice\\s*date|date\\s*of\\s*issue|issue\\s*date|rechnungsdatum|\\bdatum\\b") || (dates[0] || {}).iso || "";
   inv.ech = near("[ée]ch[ée]ance|[àa] payer avant|date\\s*limite|due\\s*date|payable\\s*le") || "";
   if (inv.ech && inv.ech < inv.date) inv.ech = "";
   // totaux
-  const lastAmt = re => { let v = null; for (let k = 0; k < lines.length; k++) if (re.test(lines[k])) { const a = amountsIn(lines[k]); const n = a.length ? a[a.length - 1] : (amountsIn(lines[k + 1] || "")[0] ?? null); if (n != null) v = n; } return v; };
-  inv.ttc = lastAmt(/total\s*t\.?t\.?c|montant\s*t\.?t\.?c|net\s*[àa]\s*payer|total\s*[àa]\s*payer|montant\s*total|total\s*(de\s*la\s*)?facture|total\s*due|amount\s*due/i);
-  inv.ht = lastAmt(/total\s*h\.?t|montant\s*h\.?t|total\s*hors\s*tax|sous[-\s]?total|base\s*h\.?t/i);
+  const lastAmt = re => { let v = null; for (let k = 0; k < lines.length; k++) if (re.test(lines[k])) { const a = amountsIn(lines[k]); const n = a.length ? a[a.length - 1] : (/%/.test(lines[k]) ? null : (amountsIn(lines[k + 1] || "")[0] ?? null)); if (n != null) v = n; } return v; };
+  inv.ttc = lastAmt(/^total\s*(?:[:\d€]|in\s|eur|amount|à payer)|^gesamt|grand\s*total|amount\s*payable|total\s*t\.?t\.?c|montant\s*t\.?t\.?c|net\s*[àa]\s*payer|total\s*[àa]\s*payer|montant\s*total|total\s*(de\s*la\s*)?facture|total\s*due|amount\s*due/i);
+  inv.ht = lastAmt(/total\s*h\.?t|^netto\b|net\s*amount|subtotal|montant\s*h\.?t|total\s*hors\s*tax|sous[-\s]?total|base\s*h\.?t/i);
   inv.tvaTot = lastAmt(/total\s*t\.?v\.?a|montant\s*(de\s*la\s*)?t\.?v\.?a|^t\.?v\.?a\b|tva\s*\(?\s*\d/i);
   // ventilation par taux
   const rates = [2000, 1000, 550, 210, 850];
@@ -313,15 +320,20 @@ function parseInvoiceText(text) {
   if (inv.ttc == null && inv.ht != null && inv.tvaTot != null) inv.ttc = inv.ht + inv.tvaTot;
   if (inv.ttc == null) { const all = lines.flatMap(amountsIn); if (all.length) { inv.ttc = Math.max(...all); inv.warn.push("Total TTC déduit du plus grand montant : à vérifier."); } }
   if (!inv.tva.length && inv.ht && inv.tvaTot != null) { const r = inv.tvaTot / inv.ht; const taux = inv.tvaTot === 0 ? 0 : rates.reduce((b, x) => Math.abs(x / 10000 - r) < Math.abs(b / 10000 - r) ? x : b, 2000); inv.tva.push({ taux, base: inv.ht, montant: inv.tvaTot }); }
+  { const noVat = !/\b(tva|vat|mwst|ust|iva|btw|moms)\b|taxe sur la valeur/i.test(t);
+    const exo = /exon[ée]r|non\s*applicable|art(?:icle|\.)?\s*293\s*b|art(?:icle|\.)?\s*26[12]|hors\s*champ|net\s*de\s*taxe|reverse\s*charge|autoliquidation|tva\s*due\s*par\s*le\s*preneur/i.test(t);
+    const foreign = /\b(mwst|ust|iva|btw|moms)\b/i.test(t) || (/\bvat\b/i.test(t) && !/\bFR\s?[0-9A-Z]{2}\s?\d{3}\s?\d{3}\s?\d{3}\b/.test(t));
+    if (!inv.tva.length && inv.ttc && (noVat || exo || foreign)) { const r = inv.ttc; inv.tva.push({ taux: 0, base: r, montant: 0 }); inv.ht = r; inv.tvaTot = 0; inv.warn.push(exo ? "Facture exonérée ou autoliquidée : sans TVA déductible." : foreign ? "TVA étrangère : non récupérable en France, comptabilisée au TTC." : "Aucune TVA sur la pièce : 0 %."); }
+    if (foreign && !/\bFR\s?[0-9A-Z]{2}\s?\d{3}/.test(t) && inv.ttc && inv.tva.some(x => x.taux)) { inv.warn.push("TVA étrangère : non récupérable en France, comptabilisée au TTC."); inv.tva = [{ taux: 0, base: inv.ttc, montant: 0 }]; inv.ht = inv.ttc; inv.tvaTot = 0; } }
   if (!inv.tva.length && inv.ttc) { inv.tva.push({ taux: 2000, base: Math.round(inv.ttc / 1.2), montant: inv.ttc - Math.round(inv.ttc / 1.2) }); inv.ht = inv.tva[0].base; inv.tvaTot = inv.tva[0].montant; inv.warn.push("Taux de TVA non trouvé : 20 % proposé."); }
   if (inv.tva.length > 1) { const sb = inv.tva.reduce((a, x) => a + x.base, 0), sm = inv.tva.reduce((a, x) => a + x.montant, 0); if (inv.ht == null || Math.abs(sb - inv.ht) <= 2) { inv.ht = sb; inv.tvaTot = sm; } }
   inv.net = inv.ttc;
   // nom du fournisseur : ligne d'en-tête la plus probable
-  const skip = /facture|invoice|avoir|date|page|client|t[ée]l|e-?mail|www\.|http|siret|siren|tv\s?a|^n°|adresse|devis|commande|r[ée]f|capital|rcs|factur[ée]|livr[ée]|^à\s/i;
+  const skip = /facture|invoice|avoir|date|page|client|\bt[ée]l\b|t[ée]l[ée]phone|ust-?id|\bvat\b|mwst|e-?mail|www\.|http|siret|siren|tv\s?a|^n°|adresse|devis|commande|r[ée]f|capital|rcs|factur[ée]|livr[ée]|^à\s/i;
   const segs = lines.slice(0, 14).flatMap((l, k) => l.split(/\s{3,}/).map(x => ({ x: x.trim(), k })));
   const scoreNom = ({ x, k }) => { if (x.length < 3 || x.length > 60 || !/[A-Za-zÀ-ÿ]{3}/.test(x) || skip.test(x) || amountsIn(x).length || /\b\d{5}\b|\b\d+\s*(bis|ter)?,?\s*(rue|av|avenue|bd|boulevard|place|chemin|all[ée]e|impasse|route|quai)\b/i.test(x) || /^(le|du|au)\s/i.test(x)) return -1;
     let sc = 20 - k; if (/\b(SARL|SAS|SASU|EURL|SA|SNC|SCI|SELARL|ETS|GROUPE|&|FILS|FR[ÈE]RES|SOCI[ÉE]T[ÉE])\b/i.test(x)) sc += 15; if (x === x.toUpperCase()) sc += 3; return sc; };
-  inv.vendeur.nom = (segs.map(z => [scoreNom(z), z.x]).filter(z => z[0] >= 0).sort((a, b) => b[0] - a[0])[0] || [0, ""])[1];
+  if (!inv.emise) inv.vendeur.nom = (segs.map(z => [scoreNom(z), z.x]).filter(z => z[0] >= 0).sort((a, b) => b[0] - a[0])[0] || [0, ""])[1];
   inv.vendeur.iban = (t.match(/\bFR\d{2}(?:\s?[0-9A-Z]{4}){5}\s?[0-9A-Z]{3}\b/) || [""])[0].replace(/\s/g, "");
   inv.iban = inv.vendeur.iban;
   // indice de confiance

@@ -104,6 +104,8 @@ function pzAutoFill(it, force) { if (it.statut === "comptabilisee" || (it.natDon
   if (it.nat === "restaurant") notes.push("Repas : la TVA est récupérable si la dépense est engagée dans l'intérêt de l'entreprise.");
   if (!it.piece && inv.num) it.piece = inv.num;
   if (!it.piece) { const n = pzFindNum(it); if (n) { it.piece = n; notes.push("Numéro de pièce retrouvé dans le document : " + n + "."); } }
+  /* ticket ou reçu sans numéro : référence unique attribuée (date + montant), pour un FEC complet */
+  if (!it.piece && it.date && (typeof sdCfg !== "function" || sdCfg().numAuto !== "0")) { const T = inboxTotals(it); let ref = "SN" + it.date.replace(/-/g, "").slice(2) + "-" + String(Math.abs(T.ttc || 0)).slice(-5).padStart(3, "0"); const used = new Set((XS.inbox || []).filter(x => x !== it).map(x => x.piece)); let k = 1, r0 = ref; while (used.has(ref)) ref = r0 + "-" + (++k); it.piece = ref; it.pieceAuto = ref; notes.push("Pièce sans numéro : référence " + ref + " attribuée."); }
   if (!it.ech && it.date) { it.ech = it.source === "photo" || ["loyer", "restaurant", "carburant", "deplacement"].includes(it.nat) ? it.date : addDays(it.date, (t && t.delai) || 30); }
   if (!it.lib || / - $/.test(it.lib) || it.lib === (party.nom || "") || /^(Facture|Avoir) /.test(it.lib)) it.lib = pzAutoLib(it);
   if (!it.nat && !it.iaTried && typeof iainReread === "function" && it.statut === "a_traiter") { it.iaTried = true; setTimeout(async () => { try { if (window.claude && claude.use) { await iainReread(it); it.natDone = false; pzAutoFill(it, true); if (UI.view === "pieces") render(); } } catch (e) { } }, 50); }
