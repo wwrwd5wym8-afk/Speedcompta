@@ -182,7 +182,9 @@ function calcTVA(from, to) {
 function ecritureLiquidationTVA(p, t) {
   const L = [];
   for (const k in t.coll) if (t.coll[k].tva) L.push([TVA_COLL[k], "", "Liquidation TVA collectée " + TAUX_LIB[k], t.coll[k].tva > 0 ? t.coll[k].tva : 0, t.coll[k].tva < 0 ? -t.coll[k].tva : 0]);
-  if (t.autoliq) L.push(["445200", "", "TVA due intracommunautaire", t.autoliq, 0]);
+  /* TVA autoliquidée : chaque sous-compte 4452 (BTP, UE, hors UE…) est soldé pour son propre montant */
+  if (t.autoliq) { const ma = {}; for (const { e, l } of flat({ from: p.from, to: p.to, noAN: true })) { if (e.tag === "TVA" || !l.compte.startsWith("4452")) continue; ma[l.compte] = (ma[l.compte] || 0) + l.credit - l.debit; }
+    const ks = Object.keys(ma).filter(c => ma[c]); if (!ks.length) L.push(["445200", "", "TVA due autoliquidée", t.autoliq, 0]); else ks.forEach(c => L.push([c, "", "TVA due autoliquidée", ma[c] > 0 ? ma[c] : 0, ma[c] < 0 ? -ma[c] : 0])); }
   if (t.dImmo) L.push(["445620", "", "TVA déductible immobilisations", 0, t.dImmo]);
   const abs = sumPref((() => { const mv = {}; for (const { e, l } of flat({ from: p.from, to: p.to, noAN: true })) { if (e.tag === "TVA") continue; mv[l.compte] = (mv[l.compte] || 0) + l.debit - l.credit; } return mv; })(), ["44566"]);
   // répartition 445660 / 445662
