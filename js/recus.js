@@ -94,6 +94,8 @@ function inboxEcriture(it) {
   return mkEcr({ journal: it.journal, date: it.date, piece: it.piece, libelle: it.lib, ech: it.ech, lignes: L });
 }
 function inboxPost(it, silent) {
+  /* jamais deux fois : une pièce déjà comptabilisée (double clic, dépôt + validation) n'est pas repassée */
+  if (it && it.statut === "comptabilisee" && it.ecrId && E.some(e => e.id === it.ecrId && !e.del)) { if (!silent) toast("Pièce déjà comptabilisée."); return false; }
   const P = inboxCheck(it); if (P.length) { if (!silent) toast(P[0]); return false; }
   const e = addEcr(inboxEcriture(it)); e.pj = it.src || ""; e.inboxId = it.id; it.ecrId = e.id; it.statut = "comptabilisee"; it.postedAt = new Date().toISOString();
   const t = tiersBy(it.tiers); const main = it.lignes.slice().sort((a, b) => b.ht - a.ht)[0];

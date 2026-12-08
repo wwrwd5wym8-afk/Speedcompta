@@ -281,7 +281,7 @@ function findDates(t) {
   const re3 = /\b(20\d{2})-(\d{2})-(\d{2})\b/g; while ((m = re3.exec(t))) out.push({ i: m.index, iso: m[0] });
   return out.sort((a, b) => a.i - b.i);
 }
-const AMT_RE = /(-?\d{1,3}(?:,\d{3})+\.\d{2}|-?\d{1,3}(?:[   .]\d{3})*(?:,\d{2})|-?\d+(?:[.,]\d{2}))(?!\d)\s*(?:€|EUR|euros?)?/g;
+const AMT_RE = /(?<![\d.,\/])(-?\d{1,3}(?:,\d{3})+\.\d{2}|-?\d{1,3}(?:[   .]\d{3})*(?:,\d{2})|-?\d+(?:[.,]\d{2}))(?![.,]?\d)\s*(?:€|EUR|euros?)?/g;
 const parseAmt = s => { s = s.replace(/[€\s  ]|EUR|euros?/gi, ""); if (/,\d{2}$/.test(s)) s = s.replace(/\./g, "").replace(",", "."); else if (/\.\d{2}$/.test(s)) s = s.replace(/,/g, ""); return Math.round(parseFloat(s) * 100); };
 function amountsIn(line) { const r = []; let m; AMT_RE.lastIndex = 0; while ((m = AMT_RE.exec(line))) { const v = parseAmt(m[1]); if (!isNaN(v)) r.push(v); } return r; }
 function parseInvoiceText(text) {
@@ -298,7 +298,7 @@ function parseInvoiceText(text) {
   /* pièce émise par la société elle-même (son SIREN en en-tête, aucun autre émetteur) : facture de vente */
   { const hd = t.split(/\n/).slice(0, 6).join(" ").replace(/\s/g, ""); if (S.siren && !vs && hd.includes(S.siren)) { inv.emise = true; inv.vendeur = { nom: S.nom, siren: S.siren }; inv.acheteur = { siren: "", nom: typeof sdClientName === "function" ? sdClientName(t) : "" }; } }
   // numéro
-  const numRe = /(?:rechnung|invoice\s*(?:number|no\.?|#)|facture|invoice|avoir|n°\s*de\s*facture|num[ée]ro\s*(?:de\s*)?(?:facture|pi[eè]ce)?)\s*(?:n[°o]\.?|no\.?|nr\.?|num[ée]ro|number|nummer|#|:)?\s*[:#]?\s*([A-Z0-9][A-Z0-9\-\/_.]{2,24})/gi; let m;
+  const numRe = /(?:rechnung|credit\s*note|gutschrift|invoice\s*(?:number|no\.?|#)|facture|invoice|avoir|n°\s*de\s*facture|num[ée]ro\s*(?:de\s*)?(?:facture|pi[eè]ce)?)\s*(?:n[°o]\.?|no\.?|nr\.?|num[ée]ro|number|nummer|#|:)?\s*[:#]?\s*([A-Z0-9][A-Z0-9\-\/_.]{2,24})/gi; let m;
   while ((m = numRe.exec(t))) { const v = m[1]; if (/\d/.test(v) && !/^\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4}$/.test(v) && !/^(du|date)$/i.test(v)) { inv.num = v.replace(/[.:]$/, ""); break; } }
   // dates
   const dates = findDates(t);
@@ -313,6 +313,8 @@ function parseInvoiceText(text) {
   inv.tvaTot = lastAmt(/total\s*t\.?v\.?a|montant\s*(de\s*la\s*)?t\.?v\.?a|^t\.?v\.?a\b|tva\s*\(?\s*\d/i);
   // ventilation par taux
   const rates = [2000, 1000, 550, 210, 850];
+  /* plusieurs taux sur une même ligne (« TVA 5,5 % 0,85 - TVA 20 % 1,20 ») : base déduite du montant de TVA */
+  for (const l of lines) { const M = [...l.matchAll(/(?:tva|t\.v\.a\.?|vat)[^0-9%]{0,8}(20|10|5[,.]5|2[,.]1|8[,.]5)\s*%\s*:?\s*(\d+[.,]\d{2})/gi)]; if (M.length < 2) continue; M.forEach(m => { const taux = Math.round(parseFloat(m[1].replace(",", ".")) * 100), mt = parseAmt(m[2]); if (taux && mt && !inv.tva.some(x => x.taux === taux)) inv.tva.push({ taux, base: Math.round(mt * 10000 / taux), montant: mt }); }); if (inv.ttc && inv.tva.length > 1) { const d = inv.ttc - inv.tva.reduce((a, x) => a + x.base + x.montant, 0); if (d && Math.abs(d) <= inv.ttc * .01 + 2) inv.tva.reduce((a, x) => x.base > a.base ? x : a).base += d; } }
   for (const l of lines) { const rm = l.match(/(?:tva|t\.v\.a\.?)[^0-9]{0,12}(20|10|5[,.]5|2[,.]1|8[,.]5)\s*%/i) || l.match(/\b(20|10|5[,.]5|2[,.]1|8[,.]5)\s*%/); if (!rm) continue; const taux = Math.round(parseFloat(rm[1].replace(",", ".")) * 100); const a = amountsIn(l.replace(rm[0], " ")); if (a.length >= 2) { const [base, mt] = a.length >= 3 ? [a[a.length - 2], a[a.length - 1]] : [a[0], a[1]]; if (Math.abs(Math.round(base * taux / 10000) - mt) <= 2 && !inv.tva.some(x => x.taux === taux)) inv.tva.push({ taux, base, montant: mt }); } }
   // cohérence
   if (inv.ht == null && inv.ttc != null && inv.tvaTot != null) inv.ht = inv.ttc - inv.tvaTot;
@@ -321,11 +323,13 @@ function parseInvoiceText(text) {
   if (inv.ttc == null) { const all = lines.flatMap(amountsIn); if (all.length) { inv.ttc = Math.max(...all); inv.warn.push("Total TTC déduit du plus grand montant : à vérifier."); } }
   if (!inv.tva.length && inv.ht && inv.tvaTot != null) { const r = inv.tvaTot / inv.ht; const taux = inv.tvaTot === 0 ? 0 : rates.reduce((b, x) => Math.abs(x / 10000 - r) < Math.abs(b / 10000 - r) ? x : b, 2000); inv.tva.push({ taux, base: inv.ht, montant: inv.tvaTot }); }
   { const noVat = !/\b(tva|vat|mwst|ust|iva|btw|moms)\b|taxe sur la valeur/i.test(t);
-    const exo = /exon[ée]r|non\s*applicable|art(?:icle|\.)?\s*293\s*b|art(?:icle|\.)?\s*26[12]|hors\s*champ|net\s*de\s*taxe|reverse\s*charge|autoliquidation|tva\s*due\s*par\s*le\s*preneur/i.test(t);
-    const foreign = /\b(mwst|ust|iva|btw|moms)\b/i.test(t) || (/\bvat\b/i.test(t) && !/\bFR\s?[0-9A-Z]{2}\s?\d{3}\s?\d{3}\s?\d{3}\b/.test(t));
+    const exo = /exon[ée]r|steuerfrei|innergemeinschaftlich|intra-?community\s*supply|vat\s*exempt|exempt\s*from\s*vat|non\s*applicable|art(?:icle|\.)?\s*293\s*b|art(?:icle|\.)?\s*26[12]|hors\s*champ|net\s*de\s*taxe|reverse\s*charge|autoliquidation|tva\s*due\s*par\s*le\s*preneur/i.test(t);
+    const foreign = /\b(mwst|ust|iva|btw|moms)\.?\s*\(?\d{1,2}(?:[.,]\d+)?\s*%/i.test(t) || (/\bvat\b/i.test(t) && !/\bFR\s?[0-9A-Z]{2}\s?\d{3}\s?\d{3}\s?\d{3}\b/.test(t));
     if (!inv.tva.length && inv.ttc && (noVat || exo || foreign)) { const r = inv.ttc; inv.tva.push({ taux: 0, base: r, montant: 0 }); inv.ht = r; inv.tvaTot = 0; inv.warn.push(exo ? "Facture exonérée ou autoliquidée : sans TVA déductible." : foreign ? "TVA étrangère : non récupérable en France, comptabilisée au TTC." : "Aucune TVA sur la pièce : 0 %."); }
     if (foreign && !/\bFR\s?[0-9A-Z]{2}\s?\d{3}/.test(t) && inv.ttc && inv.tva.some(x => x.taux)) { inv.warn.push("TVA étrangère : non récupérable en France, comptabilisée au TTC."); inv.tva = [{ taux: 0, base: inv.ttc, montant: 0 }]; inv.ht = inv.ttc; inv.tvaTot = 0; } }
   if (!inv.tva.length && inv.ttc) { inv.tva.push({ taux: 2000, base: Math.round(inv.ttc / 1.2), montant: inv.ttc - Math.round(inv.ttc / 1.2) }); inv.ht = inv.tva[0].base; inv.tvaTot = inv.tva[0].montant; inv.warn.push("Taux de TVA non trouvé : 20 % proposé."); }
+  /* part non soumise (débours, frais de greffe…) : HT total > bases taxées et TTC = HT + TVA → ligne à 0 % */
+  if (inv.tva.length && inv.ht && inv.ttc && !inv.tva.some(x => !x.taux)) { const sb = inv.tva.reduce((a, x) => a + x.base, 0), sm = inv.tva.reduce((a, x) => a + x.montant, 0); if (inv.ht - sb > 2 && Math.abs(inv.ht + sm - inv.ttc) <= 2 && inv.tva.every(x => Math.abs(Math.round(x.base * x.taux / 10000) - x.montant) <= 2)) inv.tva.push({ taux: 0, base: inv.ht - sb, montant: 0 }); }
   if (inv.tva.length > 1) { const sb = inv.tva.reduce((a, x) => a + x.base, 0), sm = inv.tva.reduce((a, x) => a + x.montant, 0); if (inv.ht == null || Math.abs(sb - inv.ht) <= 2) { inv.ht = sb; inv.tvaTot = sm; } }
   inv.net = inv.ttc;
   // nom du fournisseur : ligne d'en-tête la plus probable

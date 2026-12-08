@@ -11,7 +11,7 @@
      catégories, corrections appliquées aux factures du même tiers, comptabilisation groupée,
      corbeille avec restauration (suppression définitive réservée à l'éditeur)
    ========================================================================== */
-const SD_DEF = { depot: "1", auto: "1", numAuto: "1", seuil: 80, immo: "1", immoSeuil: 50000, tvaNd: "1", vehic: "tourisme", autoliq: "1", learn: "1", tiersAuto: "1", propag: "1" };
+const SD_DEF = { depot: "1", auto: "1", numAuto: "1", vent: "1", acpt: "1", seuil: 80, immo: "1", immoSeuil: 50000, tvaNd: "1", vehic: "tourisme", autoliq: "1", learn: "1", tiersAuto: "1", propag: "1" };
 function sdCfg() { return Object.assign({}, SD_DEF, (S && S.sdCfg) || {}); }
 const sdNorm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’']/g, " ");
 const sdKey = s => sdNorm(s).replace(/\b(sas|sarl|sa|eurl|sasu|sci|snc|selarl|ets|ste|societe|groupe|france|fr)\b/g, "").replace(/[^a-z0-9]+/g, " ").trim().slice(0, 40);
@@ -33,6 +33,7 @@ const SD_CAT0 = [
   ["trans", "Transport de marchandises", "#E4ECF5", "624100", "A"], ["bank", "Frais bancaires", "#DCE8FB", "627000", "A", 0], ["cotis", "Cotisations", "#E9E4F7", "628100", "A", 0],
   ["log", "Logiciels et abonnements", "#DDF0F7", "651000", "A"], ["doc", "Documentation", "#EEF2E1", "618100", "A"], ["form", "Formation et séminaires", "#E3F1F0", "618500", "A"],
   ["interim", "Personnel intérimaire", "#E8E6F4", "621000", "A"], ["taxe", "Impôts et taxes", "#F2E2E2", "635400", "A", 0], ["amende", "Amendes et pénalités", "#F8DADA", "658200", "A", 0], ["don", "Dons et pourboires", "#F6E3EE", "623800", "A", 0],
+  ["immoagen", "Agencements et installations (immobilisation)", "#E3EEDF", "218100", "A"], ["locveh", "Location de véhicules de tourisme", "#EDE3F7", "613500", "A"],
   ["immoinf", "Matériel informatique (immobilisation)", "#D7E9F7", "218300", "A"], ["immomob", "Mobilier (immobilisation)", "#E6E1F3", "218400", "A"], ["immoveh", "Véhicule (immobilisation)", "#DDEFE9", "218200", "A"], ["immomat", "Matériel industriel (immobilisation)", "#E4E9D8", "215400", "A"], ["immolog", "Logiciel acquis (immobilisation)", "#DCEFF3", "205000", "A"],
   ["vmar", "Ventes de marchandises", "#D8F0DF", "707000", "V"], ["vpres", "Prestations de services", "#DCEEF9", "706000", "V"], ["vtrav", "Travaux", "#F1EAD8", "704000", "V"], ["vprod", "Produits finis", "#E9E2F5", "701000", "V"], ["vport", "Frais de port facturés", "#E6EEF5", "708500", "V"], ["vloc", "Locations facturées", "#F2E6F2", "708300", "V"], ["vcom", "Commissions", "#F7EBD8", "708200", "V"]];
 function sdCats() { const C = S.sdCats ||= []; if (!C.length || C._v !== 1) { const have = new Map(C.map(c => [c.id, c])); SD_CAT0.forEach(([id, lib, col, compte, sens, tx]) => { if (!have.has(id)) C.push({ id, lib, col, compte, sens, tx: tx === 0 ? 0 : null, kw: "", sys: true }); }); Object.defineProperty(C, "_v", { value: 1, enumerable: false, writable: true }); } return C; }
@@ -47,6 +48,7 @@ const SD_R = [
   [/\b(la poste|colissimo|chronopost|lettre recommandee|recommande|affranchissement|timbres?|mondial relay|sendcloud|boxtal)\b/, "poste"],
   [/\b(loyer|bail commercial|quittance|avis d echeance|foncia|nexity|citya|square habitat|orpi gestion)\b/, "loyer"], [/\b(charges locatives|charges de copropriete|syndic)\b/, "charg"],
   [/\b(credit[ -]bail|leasing financier|loyer de credit[ -]bail)\b/, "cb"],
+  [/\b(location longue duree|\blld\b|loa\b|leasing|credit[- ]bail auto)\b.*\b(vehicule de tourisme|voiture|vp\b|berline|citadine|suv|peugeot|renault|citroen|tesla|bmw|audi|mercedes|volkswagen|toyota)|\b(vehicule de tourisme|voiture particuliere)\b.*\b(location|loyer|lld|leasing)/, "locveh", { veh: 1 }],
   [/\b(location (de )?(materiel|vehicule|engin|nacelle|photocopieur|copieur|voiture|utilitaire)|\blld\b|loueur|kiloutou|loxam|hertz|europcar|\bavis\b location|sixt|\bada\b|rent a car|leasys|arval|ayvens|ald automotive)\b/, "loc"],
   [/\b(maintenance|contrat d entretien|reparation|depannage|sav|revision|vidange|garage|norauto|feu vert|midas|speedy|pneus?|carrosserie|controle technique|nettoyage|menage|proprete|desinsectisation|elagage|plomberie|plombier|electricien|serrurier)\b/, "entr"],
   [/\b(assurances?|rc pro|responsabilite civile|multirisque|cotisation d assurance|prime d assurance|prime annuelle|taxes? d assurance|contrat d assurance|police d assurance)\b/, "ass", { notva: 1 }],
@@ -56,7 +58,7 @@ const SD_R = [
   [/\b(notaire|huissier|commissaire de justice|greffe|infogreffe|kbis|formalites|annonce legale|annonces legales|depot des comptes|legalstart|captain contrat|inpi)\b/, "actes"],
   [/\b(publicite|annonce|campagne|google ads|facebook ads|meta platforms|linkedin ads|flyers?|imprimerie|vistaprint|cartes de visite|salon professionnel|stand|charte graphique|identite visuelle|graphiste|creation (de |du )?logo|logo|webdesign|site (internet|web)|sponsoring|signaletique|enseigne|goodies|objets publicitaires)\b/, "pub"],
   [/\b(cadeaux?|coffrets?|panier garni|chocolats? offerts?)\b/, "cad", { cad: 1 }],
-  [/\b(transport de marchandises|transport international|transport (de |des )?colis|colis export|export|dhl|ups|fedex|tnt|dpd|gls|messagerie|fret|affretement|transporteur|geodis|schenker|kuehne|xpo logistics|dachser|heppner)\b/, "trans"],
+  [/\b(frais de port|frais d expedition|frais de livraison|port et emballage|transport de marchandises|transport international|transport (de |des )?colis|colis export|export|dhl|ups|fedex|tnt|dpd|gls|messagerie|fret|affretement|transporteur|geodis|schenker|kuehne|xpo logistics|dachser|heppner)\b/, "trans"],
   [/\b(sncf|ouigo|tgv|ter|air france|easyjet|ryanair|transavia|vueling|lufthansa|billet d avion|billet de train|taxi|uber(?! eats)|bolt|g7|vtc|heetch|blablacar)\b/, "depl", { pax: 1 }],
   [/\b(peage|vinci autoroutes|sanef|aprr|area|asf|cofiroute|parking|indigo|q park|effia|onepark|stationnement)\b/, "peage"],
   [/\b(hotel|ibis|novotel|mercure|accor|booking|airbnb|kyriad|campanile|b&b hotels?|best western|premiere classe|nuitee|hebergement|ubernachtung|uebernachtung|overnight|accommodation|room night)\b/, "hotel"],
@@ -71,6 +73,8 @@ const SD_R = [
   [/\b(formation|seminaire|colloque|conference|e[ -]learning|stage de|certification|cpf)\b/, "form"],
   [/\b(interim|travail temporaire|adecco|manpower|randstad|synergie|start people|crit|proman|gojob|staffme)\b/, "interim"],
   [/\b(sous[ -]traitance|sous[ -]traitant)\b/, "st"],
+  [/\b(developpement (d une |de l |de |d )?(application|logiciel|site|web|module|api)|developpement web|integration (web|logicielle)|infogerance|maintenance informatique|prestation informatique|assistance informatique|support informatique|sprint)\b/, "presta"],
+  [/\b(pieces? detachees?|pieces? de rechange|ersatzteile?|spare parts?|replacement parts?)\b/, "equip"],
   [/\b(prestation de services?|etude|developpement web|graphisme|design graphique|conseil en|consultant|consulting|audit (energetique|informatique)|traduction)\b/, "presta"],
   [/\b(marchandises?|achat pour revente|pour revente|for resale|resale|revente|grossiste|metro cash|promocash|transgourmet|centrale d achat)\b/, "mar"],
   [/\b(matieres? premieres?|acier|toles?|aluminium|inox|bois de construction|planches?|farine|tissus?|resines?|composants electroniques|granules)\b/, "mat"],
@@ -93,16 +97,16 @@ const SD_TITLE = [
   [/billet electronique|e-billet|carte d embarquement|justificatif de voyage/, "depl"],
   [/note de restaurant|addition\b/, "alim"]];
 /* biens durables : immobilisation au-delà du seuil */
-const SD_IMMO = [[/\b(ordinateur|pc portable|laptop|macbook|imac|ecran|moniteur|serveur|imprimante multifonction|ipad|tablette|smartphone|iphone|station de travail|nas)\b/, "immoinf", "equip"], [/\b(mobilier|bureau (assis debout|droit|d angle)|fauteuil|chaise|armoire|rayonnages?|etageres?|caisson|canape|table de reunion)\b/, "immomob", "equip"], [/\b(vehicule|voiture|camion|utilitaire|fourgon|scooter|moto|immatriculation|carte grise)\b/, "immoveh", ""], [/\b(machine|compresseur|tour a metaux|fraiseuse|chariot elevateur|transpalette electrique|four professionnel|centrale|presse|groupe electrogene|nacelle)\b/, "immomat", "equip"], [/\b(licence perpetuelle|logiciel (acquis|achete|sur mesure))\b/, "immolog", "log"]];
+const SD_IMMO = [[/\b(agencements?|amenagements? (du |des |de la |de l )?(magasin|local|locaux|bureaux?|boutique)|installations? (generales|electriques?)|travaux d amenagement)\b/, "immoagen", ""], [/\b(ordinateur|pc portable|laptop|macbook|imac|ecran|moniteur|serveur|imprimante multifonction|ipad|tablette|smartphone|iphone|station de travail|nas)\b/, "immoinf", "equip"], [/\b(mobilier|bureau (assis debout|droit|d angle)|fauteuil|chaise|armoire|rayonnages?|etageres?|caisson|canape|table de reunion)\b/, "immomob", "equip"], [/\b(vehicule|voiture|camion|utilitaire|fourgon|scooter|moto|immatriculation|carte grise)\b/, "immoveh", ""], [/\b(machine|compresseur|tour a metaux|fraiseuse|chariot elevateur|transpalette electrique|four professionnel|centrale|presse|groupe electrogene|nacelle)\b/, "immomat", "equip"], [/\b(licence perpetuelle|logiciel (acquis|achete|sur mesure))\b/, "immolog", "log"]];
 /* ventes */
-const SD_RV = [[/\b(marchandises?|articles?|produits? revendus?|negoce|revente)\b/, "vmar"], [/\b(travaux|chantier|pose|installation|renovation|maconnerie|peinture|electricite|plomberie|menuiserie)\b/, "vtrav"], [/\b(produits? finis?|fabrication|production vendue)\b/, "vprod"], [/\b(frais de port|port facture|livraison facturee|transport facture)\b/, "vport"], [/\b(location|loyer)\b/, "vloc"], [/\b(commission|courtage|apport d affaires)\b/, "vcom"], [/\b(prestation|service|honoraires|conseil|formation|maintenance|abonnement|mission|accompagnement|audit|developpement|usinage|faconnage|travail a facon|decoupe|soudure|sur plan|reparation)\b/, "vpres"]];
+const SD_RV = [[/\b(marchandises?|articles?(?! \d)|produits? revendus?|negoce|revente)\b/, "vmar"], [/\b(travaux|chantier|pose|installation|renovation|maconnerie|peinture|electricite|plomberie|menuiserie)\b/, "vtrav"], [/\b(produits? finis?|fabrication|production vendue)\b/, "vprod"], [/\b(frais de port|port facture|livraison facturee|transport facture)\b/, "vport"], [/\b(location|loyer)\b/, "vloc"], [/\b(commission|courtage|apport d affaires)\b/, "vcom"], [/\b(prestation|service|honoraires|conseil|formation|maintenance|abonnement|mission|accompagnement|audit|developpement|usinage|faconnage|travail a facon|decoupe|soudure|sur plan|reparation)\b/, "vpres"]];
 /* code APE / NAF du fournisseur */
 const SD_NAF = [[/^47\.?30/, "carb"], [/^35/, "energ"], [/^36|^37/, "energ"], [/^61/, "tel"], [/^53/, "poste"], [/^68\.?2/, "loyer"], [/^68\.?3/, "charg"], [/^65/, "ass"], [/^66\.?2/, "ass"], [/^69\.?20/, "fin"], [/^69\.?10/, "jur"], [/^56/, "alim"], [/^55/, "hotel"], [/^49\.?3[12]|^51/, "depl"], [/^49\.?4|^52\.?29/, "trans"], [/^58\.?29|^62|^63\.?1/, "log"], [/^73/, "pub"], [/^78/, "interim"], [/^85\.?59/, "form"], [/^64/, "bank"], [/^45\.?20/, "entr"], [/^77/, "loc"], [/^81\.?2/, "entr"], [/^43/, "entr"], [/^46/, "mar"], [/^94/, "cotis"], [/^58\.?1/, "doc"]];
 
 /* ---------- texte de la pièce ---------- */
 function sdDesig(it) { return sdDesigA(it).map(x => x.d); }
 function sdDesigA(it) { const inv = it.inv || {}; const D = (inv.lignes || []).filter(l => l.des).map(l => ({ d: l.des, a: Math.abs(l.ht || 0) })); if (D.length) return D;
-  const t = String(it.text || ""); const out = []; t.split(/\n/).forEach(l => { const x = l.trim(); if (x.length < 6 || out.length >= 25) return; if (/total|t\.?v\.?a|\bvat\b|mwst|reverse|sous[- ]total|net a payer|net à payer|acompte|deja regle|déjà réglé|reste a payer|montant|base h|iban|bic|capital|siret|siren|page \d|rcs|echeance|échéance|reglement|règlement|penalit|indemnit/i.test(x)) return; if (!/[a-zA-ZÀ-ÿ]{4}/.test(x)) return; const am = typeof amountsIn === "function" ? amountsIn(x) : []; if (!am.length) return; out.push({ d: x.replace(/\s{2,}/g, " ").replace(/-?\d[\d \u00a0.]*,\d{2}\s*(€|eur)?/gi, "").trim(), a: Math.abs(am[am.length - 1] || 0) }); }); return out.some(x => x.a) ? out : sdBody(it); }
+  const t = String(it.text || ""); const out = []; t.split(/\n/).forEach(l => { const x = l.trim(); if (x.length < 6 || out.length >= 25) return; if (/total|t\.?v\.?a|\bvat\b|mwst|reverse|rechnung|datum|\bdate\b|facture n|invoice|netto|gesamt|net amount|subtotal|amount due|sous[- ]total|net [àa] payer|acompte|d[ée]j[àa] (r[ée]gl|vers)|reste [àa] payer|montant|base h|iban|bic|capital|siret|siren|page \d|rcs|echeance|échéance|reglement|règlement|penalit|indemnit/i.test(x)) return; if (!/[a-zA-ZÀ-ÿ]{4}/.test(x)) return; const am = typeof amountsIn === "function" ? amountsIn(x) : []; if (!am.length) return; out.push({ d: x.replace(/\s{2,}/g, " ").replace(/-?\d[\d \u00a0.]*,\d{2}\s*(€|eur)?/gi, "").trim(), a: Math.abs(am[am.length - 1] || 0) }); }); return out.some(x => x.a) ? out : sdBody(it); }
 /* désignations sans montant sur la ligne (pièce à une seule prestation) : corps du document entre l'en-tête et les totaux */
 function sdBody(it) { const L = String(it.text || "").split(/\n/).map(x => x.trim()).filter(Boolean); const out = []; const ht = Math.abs((typeof inboxTotals === "function" ? inboxTotals(it).ht : 0) || 1);
   const isEnd = x => /^(total|montant|net|sous[- ]total|subtotal|amount|gesamt|netto|tva|t\.v\.a|vat|mwst)\b/i.test(x) && amountsIn(x).length; let end = L.findIndex(isEnd); if (end < 0) end = L.length;
@@ -153,6 +157,7 @@ function sdClassify(it) {
   if (sens === "A" && cfg.immo === "1" && Math.abs(T.ht) >= (+cfg.immoSeuil || 50000)) { for (const [re, ic, fromCat] of SD_IMMO) { if (des.some(d => re.test(d)) || re.test(lib) || (!des.length && re.test(txt.slice(0, 2500)))) { if (!fromCat || !cat || cat === "nc" || cat === fromCat || top < 80) { immo = ic; break; } } } }
   if (immo && !(keys.some(k => L[k] && L[k].c && !String(Object.keys(L[k].c)[0]).startsWith("immo")) && top >= 90)) { why[immo] = ["bien durable de plus de " + eur(+cfg.immoSeuil || 50000) + " € HT"].concat(why[cat] || []); cat = immo; top = Math.max(top, 86); }
   let conf = Math.min(99, top + Math.max(0, (why[cat] || []).length - 1) * 6); if (second && second >= top * .85 && rank[1][0] !== cat) conf = Math.min(conf, 64);
+  if (cat === "loc" && sc.locveh) { cat = "locveh"; why.locveh = (why.locveh || []).concat(why.loc || []); }
   if (cat === "nc") conf = 0;
   const opts = (SD_R.find(r => r[1] === cat) || [])[2] || {};
   return { cat, conf: Math.round(conf), why: (why[cat] || []).slice(0, 4), alt: rank.filter(r => r[0] !== cat).slice(0, 3).map(r => r[0]), opts, naf: sens === "A" ? sdNaf(it) : "" };
@@ -163,7 +168,7 @@ function sdApply(it, force) {
   it.nc = { cat: R.cat, conf: R.conf, why: R.why, alt: R.alt, naf: R.naf, at: new Date().toISOString(), v: 2 };
   if (!force && it.ncLock) return it;
   (it.lignes || []).forEach(l => { if (l.manual && !force) return; if (c && c.compte) l.compte = c.compte; l.cat = R.cat;
-    l.nd = 0; if (it.sens !== "V" && cfg.tvaNd === "1") { if (R.opts.pax) l.nd = 1; else if (R.opts.carb && cfg.vehic === "tourisme") l.nd = 0.2; else if (R.cat === "immoveh" && cfg.vehic === "tourisme") l.nd = 1; } });
+    l.nd = 0; if (it.sens !== "V" && cfg.tvaNd === "1") { if (R.opts.pax) l.nd = 1; else if (R.opts.carb && cfg.vehic === "tourisme") l.nd = 0.2; else if (R.cat === "immoveh" && cfg.vehic === "tourisme") l.nd = 1; else if (R.opts.veh) l.nd = 1; } });
   /* autoliquidation : fournisseur de l'Union européenne hors France, ou mention sur la facture */
   const p = sdParty(it); const tv = String(p.tva || "").toUpperCase(); const txt = sdNorm(it.text || "");
   it.autoliq = it.sens !== "V" && cfg.autoliq === "1" && ((/^[A-Z]{2}/.test(tv) && !tv.startsWith("FR")) || /autoliquidation|reverse charge|article 283|art\. ?283|article 196|vat reverse|tva due par le preneur/.test(txt)) && !(it.lignes || []).some(l => l.tva);
@@ -171,12 +176,15 @@ function sdApply(it, force) {
 }
 /* ---------- contrôles : bloquants (rien n'est passé) et avertissements ---------- */
 /* avertissements qui demandent un regard (les simples notes d'information ne bloquent pas l'automatique) */
-function sdWarnStop(it) { return (sdChecks(it).W || []).filter(w => !/passée automatiquement|récupérée|intégrée à la charge|numéro attribué automatiquement/i.test(w)); }
+function sdWarnStop(it) { return (sdChecks(it).W || []).filter(w => !/passée automatiquement|récupérée|intégrée à la charge|numéro attribué automatiquement|ventilation par nature|acompte déjà versé|valeur unitaire/i.test(w)); }
+/* quantité lue sur la pièce (x20, 20 coffrets, qté 20) : valeur unitaire des cadeaux */
+function sdQty(it) { const t = sdNorm(it.text || ""); const m = t.match(/\bx\s?(\d{1,4})\b|\b(\d{1,4})\s*(coffrets?|pieces|unites|exemplaires|boites|bouteilles|pcs|articles)\b|\bqte\s*:?\s*(\d{1,4})\b/); return m ? +(m[1] || m[2] || m[4]) || 0 : 0; }
 function sdChecks(it) {
   const B = [], W = []; const T = inboxTotals(it); const cfg = sdCfg(); const inv = it.inv || {};
   if (it.sensDoute) B.push(it.sensDoute);
   if (!it.date) B.push("Date de la facture manquante.");
   if (it.date && it.date > addDays(todayISO(), 31)) W.push("Date dans le futur : vérifiez.");
+  (it.pvNotes || []).slice(-1).forEach(x => W.push(x)); try { const ac = typeof pvAcompte === "function" && pvOn("acpt") ? pvAcompte(it) : 0; if (ac) W.push("Acompte déjà versé de " + eur(ac) + " : imputé sur le compte d'acompte du tiers à la comptabilisation."); } catch (e) { }
   if (!it.piece) W.push("Numéro de facture non trouvé."); else if (it.pieceAuto && it.piece === it.pieceAuto) W.push("Pièce sans numéro : numéro attribué automatiquement (" + it.piece + ").");
   if (it.ech && it.date && it.ech < it.date) W.push("Échéance antérieure à la date de facture.");
   const okT = [0, 210, 550, 850, 1000, 2000];
@@ -189,7 +197,7 @@ function sdChecks(it) {
   const nc = it.nc || {}; const acpt = (it.lignes || []).length && it.lignes.every(l => /^4[01]9/.test(String(l.compte || ""))); if (!acpt && !it.ncOk && !it.ncLock && (nc.cat === "nc" || (nc.conf || 0) < (+cfg.seuil || 80))) B.push(nc.cat === "nc" ? "Nature non reconnue : choisissez la catégorie." : "Nature à confirmer (confiance " + (nc.conf || 0) + " %).");
   if (it.autoliq) { let ac = "445200 / 445662"; try { const c = it.alK && typeof alCfg === "function" ? alCfg()[it.alK] : null; if (c) ac = c.due + " / " + ((it.lignes || []).some(l => /^2/.test(l.compte || "")) ? c.immo : c.ded); } catch (e) { } W.push("Autoliquidation : TVA due et déductible passée automatiquement (" + ac + ")."); }
   (it.lignes || []).forEach(l => { if (l.nd === 1 && l.tva) W.push("TVA non récupérable (" + (sdCat(l.cat).lib || "") + ") : intégrée à la charge."); else if (l.nd > 0 && l.nd < 1 && l.tva) W.push("Carburant véhicule de tourisme : 80 % de la TVA récupérée."); });
-  if ((it.lignes || []).some(l => l.cat === "cad") && T.ttc > 7300) W.push("Cadeaux : TVA récupérable seulement si la valeur unitaire est ≤ 73 € TTC.");
+  if ((it.lignes || []).some(l => l.cat === "cad") && T.ttc > 7300 && !(sdQty(it) && T.ttc / sdQty(it) <= 7300)) W.push("Cadeaux : TVA récupérable seulement si la valeur unitaire est ≤ 73 € TTC.");
   return { B: [...new Set(B)], W: [...new Set(W)] };
 }
 
@@ -212,7 +220,8 @@ function sdLearnFrom(it) { if (sdCfg().learn !== "1") return; const main = (it.l
   [it.tiers && "t:" + it.tiers, sdKey(p.nom) && "n:" + sdKey(p.nom)].filter(Boolean).forEach(k => { const m = L[k] ||= { c: {} }; m.c[cat] = (m.c[cat] || 0) + 1; m.taux = main.taux; m.le = todayISO(); }); Store.touch(); }
 
 /* ---------- dépôt : le sens vient de la carte choisie ---------- */
-function sdClientName(text) { const L = String(text || "").split(/\n/).map(x => x.trim()); for (let i = 0; i < L.length; i++) { const m = L[i].match(/(?:factur[ée]e? [àa]|adress[ée]e? [àa]|client\s*:|destinataire|bill(?:ed)? to|livr[ée]e? [àa])\s*:?\s*(.*)$/i); if (!m) continue; const rest = (m[1] || "").trim(); if (/[A-Za-zÀ-ÿ]{3}/.test(rest) && rest.length < 60) return rest; for (let k = i + 1; k < Math.min(L.length, i + 4); k++) { const x = L[k]; if (x && /[A-Za-zÀ-ÿ]{3}/.test(x) && !/\b\d{5}\b|rue|avenue|bd|boulevard|chemin|route|place|siret|siren|tva|t[ée]l/i.test(x)) return x.slice(0, 60); } } return ""; }
+function sdClientName(text) { const n = sdClientName0(text); return n.replace(/\s*[-–,(]\s*(ust-?id\S*|vat\s*(id|no|number|reg)\S*|tva\s*(intra\S*)?|n°\s*tva|siret|siren)\b.*$/i, "").trim(); }
+function sdClientName0(text) { const L = String(text || "").split(/\n/).map(x => x.trim()); for (let i = 0; i < L.length; i++) { const m = L[i].match(/(?:factur[ée]e? [àa]|adress[ée]e? [àa]|client\s*:|destinataire|bill(?:ed)? to|livr[ée]e? [àa])\s*:?\s*(.*)$/i); if (!m) continue; const rest = (m[1] || "").trim(); if (/[A-Za-zÀ-ÿ]{3}/.test(rest) && rest.length < 60) return rest; for (let k = i + 1; k < Math.min(L.length, i + 4); k++) { const x = L[k]; if (x && /[A-Za-zÀ-ÿ]{3}/.test(x) && !/\b\d{5}\b|rue|avenue|bd|boulevard|chemin|route|place|siret|siren|tva|t[ée]l/i.test(x)) return x.slice(0, 60); } } return ""; }
 async function sdAddFiles(kind, files) {
   if (!ensureX()) { toast("Chargement en cours, réessayez dans un instant."); return; }
   if (kind === "O") return sdAddOther(files);
@@ -412,6 +421,8 @@ document.addEventListener("drop", ev => { const c = ev.target.closest && ev.targ
       ${yn("learn", "Apprendre de mes corrections", "La catégorie choisie pour un tiers est retenue pour ses prochaines factures.")}
       ${yn("propag", "Appliquer une correction aux autres pièces du même tiers en attente")}
       ${yn("numAuto", "Attribuer un numéro aux pièces qui n'en ont pas", "Tickets et reçus sans numéro : référence SN + date + montant (ex. SN261126-30000), unique dans le dossier, pour un FEC complet.")}
+      ${yn("vent", "Ventiler automatiquement une facture par nature", "Ex. marchandises en 607 et frais de port en 6241 sur la même facture ; le total ne change pas.")}
+      ${yn("acpt", "Imputer automatiquement les acomptes déjà versés ou reçus", "Facture de solde : le 409 (ou 419) du tiers est soldé et la TVA déjà déduite sur l'acompte est reprise.")}
       ${yn("tiersAuto", "Créer automatiquement les fournisseurs et clients inconnus", "Nom, SIREN, TVA intracommunautaire, adresse et IBAN repris de la facture.")}
       ${yn("immo", "Détecter les immobilisations")}
       <label class="f">Seuil d'immobilisation (HT)<input class="in num" data-ch="sdCfg" data-f="immoSeuil" value="${toIn(+c.immoSeuil)}"></label>

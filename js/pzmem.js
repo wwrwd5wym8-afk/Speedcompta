@@ -26,16 +26,21 @@ function pmLearn(it, why, posted) { posted = posted || why === "post"; if (!pmOn
   if (it.q) m.q = { src: it.q.src, rule: it.q.rule, bs: it.q.bs, altx: it.q.altx, coef: it.q.coef, type: it.q.type };
   const M = pmStore(); pmKeys(it).forEach(k => { M[k] = m; }); Store.touch(); }
 /* application à une pièce (sauf ce que vous venez de modifier sur cette pièce) */
+/* même nature de pièce : acompte (409/419), immobilisation (2), charge (6), produit (7) — une facture d'acompte n'impose pas son compte à la facture de solde */
+const pmKind = c => /^4[01]9/.test(c || "") ? "ac" : String(c || "")[0] || "";
+const pmSameKind = (a, b) => !b || pmKind(a) === pmKind(b);
+/* lecture déjà sûre : une mémoire issue d'une simple comptabilisation (sans correction) ne la remplace pas */
+const pmSure = it => { try { const nc = it.nc || {}; return nc.cat && nc.cat !== "nc" && (nc.conf || 0) >= (+sdCfg().seuil || 80) && nc.by !== "mémoire"; } catch (e) { return false; } };
 function pmApply(it) { if (!pmOn() || !it || it.statut === "comptabilisee" || it.statut === "supprimee" || it.pmOff) return false; const m = pmGet(it); if (!m || !(m.L || []).length) return false; const L = it.lignes || (it.lignes = []); if (L.some(l => l.pmMan)) return false;
   const T = L.reduce((a, l) => a + (l.ht || 0) + (l.tva || 0), 0); const lu = pmTauxLu(it); let ch = [];
   if (m.L.length > 1 && m.vent >= 2 && L.length === 1 && T) { /* ventilation répétée : reproduite au prorata du TTC */
     const base = L[0]; let reste = T; it.lignes = m.L.map((x, i) => { const ttc = i === m.L.length - 1 ? reste : Math.round(T * x.p); reste -= ttc; const ht = x.t ? Math.round(ttc * 10000 / (10000 + x.t)) : ttc; return Object.assign({}, base, { id: uid(), compte: x.c, cb: x.c, cq: null, taux: x.t, ht, tva: ttc - ht, nd: x.nd, lib: x.lib || base.lib, pm: 1, manual: true }); }); it._vent = true; ch.push("ventilation sur " + m.L.length + " comptes"); }
-  else if (m.L.length > 1 && L.length === m.L.length) { L.forEach((l, i) => { if (l.pmMan) return; const x = m.L[i]; if (x.c && l.compte !== x.c) { l.compte = x.c; l.cb = x.c; l.cq = null; l.pm = 1; l.manual = true; ch.push("comptes de la ventilation"); } }); }
-  else { const x = m.L.slice().sort((a, b) => b.p - a.p)[0]; L.forEach(l => { if (l.manual && !l.pm) return; if (l.pmMan) return; if (x.c && l.compte !== x.c && (l.cb || l.compte) !== x.c) { l.compte = x.c; l.cb = x.c; l.cq = null; ch.push("compte " + x.c); } l.pm = 1;
+  else if (m.L.length > 1 && L.length === m.L.length) { L.forEach((l, i) => { if (l.pmMan) return; const x = m.L[i]; if (x.c && l.compte !== x.c && pmSameKind(x.c, l.compte) && (m.corr || !pmSure(it))) { l.compte = x.c; l.cb = x.c; l.cq = null; l.pm = 1; l.manual = true; ch.push("comptes de la ventilation"); } }); }
+  else { const x = m.L.slice().sort((a, b) => b.p - a.p)[0]; L.forEach(l => { if (l.manual && !l.pm) return; if (l.pmMan) return; if (x.c && l.compte !== x.c && (l.cb || l.compte) !== x.c && pmSameKind(x.c, l.compte) && !(l.vcat && L.length > 1) && (m.corr || !pmSure(it))) { l.compte = x.c; l.cb = x.c; l.cq = null; ch.push("compte " + x.c); } l.pm = 1;
       let nt = null; if (m.tfix && l.taux != null && m.tfix[l.taux] != null) nt = Number(m.tfix[l.taux]); else if (lu.uncertain && x.t != null) nt = x.t;
       if (nt != null && nt !== Number(l.taux)) { const ttc = (l.ht || 0) + (l.tva || 0); l.taux = nt; l.ht = nt ? Math.round(ttc * 10000 / (10000 + nt)) : ttc; l.tva = ttc - l.ht; ch.push("TVA " + (TAUX_LIB[nt] || nt / 100 + " %")); } }); }
   if (m.journal && journalBy(m.journal) && it.journal !== m.journal) { it.journal = m.journal; ch.push("journal " + m.journal); }
-  if (m.q && it.q && typeof qApply === "function") { const man = it.q.man || {}; let k2 = 0; ["src", "rule", "bs", "altx", "coef", "type"].forEach(k => { if (!man[k] && m.q[k] != null && it.q[k] !== m.q[k] && !(k === "type" && /^av/.test(String(it.q.type)))) { it.q[k] = m.q[k]; k2++; } }); if (k2) { qApply(it); ch.push("qualification"); } }
+  if (m.q && it.q && typeof qApply === "function") { const man = it.q.man || {}; let k2 = 0; ["src", "rule", "bs", "altx", "coef"].forEach(k => { if (!man[k] && m.q[k] != null && it.q[k] !== m.q[k]) { it.q[k] = m.q[k]; k2++; } }); if (k2) { qApply(it); ch.push("qualification"); } }
   /* tiers déjà appris (facture validée ou corrigée par vous) : la nature est sûre */ if ((m.n || m.corr) && it.nc && it.nc.cat !== "nc") { it.nc.conf = Math.max(it.nc.conf || 0, 96); it.ncOk = true; it.ncBy = "mémoire"; }
   const old = it.pmUsed && it.pmUsed.le === m.le ? it.pmUsed.ch : []; it.pmUsed = { le: m.le, n: m.n, corr: m.corr, ch: [...new Set(old.concat(ch))] }; return ch.length > 0; }
 window.pmApply = pmApply; window.pmLearn = pmLearn;
