@@ -638,9 +638,9 @@ function sdBatchPost(ids) { let n = 0; const ko = []; ids.forEach(id => { const 
   toast(n + " pièce(s) comptabilisée(s)" + (ko.length ? " · " + ko.length + " non passée(s) (" + ko[0] + (ko.length > 1 ? "…" : "") + ")" : " ✓")); return { n, ko }; }
 Object.assign(ACT, {
   sdValPostSel: () => { const f = UI.sub.sdm; confirmBox("Valider et comptabiliser", `${f.sel.length} pièce(s) sélectionnée(s) : leur catégorie est validée telle qu'affichée, puis elles sont comptabilisées. Celles qui ont encore un contrôle bloquant (TVA, total, date, tiers…) restent à vérifier.`, "Valider et comptabiliser", () => { sdBatchPost(f.sel); f.sel = []; render(); }); },
-  sdSelReady: () => { const f = UI.sub.sdm; f.sel = sdRows(f).filter(x => x.statut === "a_traiter" && !inboxCheck(x).filter(p => !/^Nature/.test(p)).length).map(x => x.id); render(); },
+  sdSelReady: () => { const f = UI.sub.sdm; f.sel = sdRows(f).filter(x => x.statut === "a_traiter" && !inboxCheck(x).filter(p => !/^Nature/.test(p)).length).map(x => x.id); toast(f.sel.length ? f.sel.length + " pièce(s) vérifiable(s) sélectionnée(s)." : "Aucune pièce prête : déposez des documents ou corrigez les pièces signalées."); render(); },
   pzCk: (el, ev) => { if (ev) { ev.stopPropagation(); } const S0 = UI.pzSel ||= []; const id = el.dataset.id; UI.pzSel = S0.includes(id) ? S0.filter(x => x !== id) : S0.concat(id); render(); },
-  pzCkAll: () => { const L = pzQueue().filter(x => x.statut === "a_traiter").map(x => x.id); UI.pzSel = (UI.pzSel || []).length === L.length ? [] : L; render(); },
+  pzCkAll: () => { const L = pzQueue().filter(x => x.statut === "a_traiter").map(x => x.id); if (!L.length) { toast("Aucune pièce à traiter : tout est déjà comptabilisé."); return; } UI.pzSel = (UI.pzSel || []).length === L.length ? [] : L; render(); },
   pzCkNone: () => { UI.pzSel = []; render(); },
   pzCkPost: () => { const ids = (UI.pzSel || []).slice(); confirmBox("Valider et comptabiliser", `${ids.length} pièce(s) : la pré-saisie est validée telle qu'affichée puis comptabilisée. Les pièces avec un contrôle bloquant restent à traiter.`, "Valider et comptabiliser", () => { sdBatchPost(ids); UI.pzSel = []; render(); }); },
   sdMode: el => { PZ().tab = el.dataset.v; render(); }

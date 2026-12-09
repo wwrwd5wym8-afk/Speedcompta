@@ -49,8 +49,8 @@ const PCG_RAW = `101000 Capital
 151000 Provisions pour risques
 152700 Autres provisions pour charges
 164000 Emprunts auprès des établissements de crédit
-165000 Dépôts et cautionnements reçus
 164800 Intérêts courus sur emprunts auprès des établissements de crédit
+165000 Dépôts et cautionnements reçus
 201000 Frais d'établissement
 205000 Concessions, brevets, licences, logiciels
 207000 Fonds commercial
@@ -66,13 +66,13 @@ const PCG_RAW = `101000 Capital
 275000 Dépôts et cautionnements versés
 280500 Amort. concessions, logiciels
 280600 Amort. droit au bail
-290100 Dépréciation des frais d'établissement
 281300 Amort. constructions
 281540 Amort. matériel industriel
 281810 Amort. installations, agencements
 281820 Amort. matériel de transport
 281830 Amort. matériel de bureau et informatique
 281840 Amort. mobilier
+290100 Dépréciation des frais d'établissement
 290700 Dépréciation du fonds commercial
 310000 Stocks de matières premières
 355000 Stocks de produits finis
@@ -100,10 +100,18 @@ const PCG_RAW = `101000 Capital
 442100 Prélèvement à la source (impôt sur le revenu)
 444000 État - impôt sur les bénéfices
 445200 TVA due intracommunautaire
+445201 TVA due autoliquidée - sous-traitance BTP
+445202 TVA due autoliquidée - prestations de services UE
+445203 TVA due autoliquidée - prestations hors UE
+445204 TVA due autoliquidée - importations
 445510 TVA à décaisser
 445620 TVA déductible sur immobilisations
 445660 TVA déductible sur autres biens et services
 445662 TVA déductible intracommunautaire
+445663 TVA déductible autoliquidée - services UE
+445664 TVA déductible autoliquidée - services hors UE
+445665 TVA déductible autoliquidée - importations
+445668 TVA déductible autoliquidée - sous-traitance BTP
 445670 Crédit de TVA à reporter
 445711 TVA collectée 20 %
 445712 TVA collectée 10 %
@@ -115,7 +123,9 @@ const PCG_RAW = `101000 Capital
 445870 TVA sur factures à établir
 447000 Autres impôts, taxes et versements assimilés
 455000 Associés - comptes courants
+456200 Associés - capital appelé non versé
 457000 Associés - dividendes à payer
+462000 Créances sur cessions d'immobilisations
 467000 Divers comptes débiteurs et produits à recevoir
 468000 Divers comptes créditeurs et charges à payer
 471000 Compte d'attente
@@ -153,6 +163,7 @@ const PCG_RAW = `101000 Capital
 622600 Honoraires
 622700 Frais d'actes et de contentieux
 623000 Publicité, publications, relations publiques
+623400 Cadeaux à la clientèle
 623800 Divers (pourboires, dons courants)
 624100 Transports sur achats
 624200 Transports sur ventes
@@ -172,6 +183,7 @@ const PCG_RAW = `101000 Capital
 641000 Rémunérations du personnel
 641200 Congés payés
 641400 Indemnités et avantages divers
+641900 Avantages en nature (contrepartie, PCG 2025)
 644000 Rémunération du travail de l'exploitant
 645100 Cotisations URSSAF
 645300 Cotisations aux caisses de retraite
@@ -194,6 +206,7 @@ const PCG_RAW = `101000 Capital
 665000 Escomptes accordés
 666000 Pertes de change
 667000 Charges sur cessions d'éléments financiers
+667100 Valeurs comptables des immobilisations financières cédées
 671800 Autres charges exceptionnelles sur opérations de gestion
 681110 Dotations aux amortissements des immobilisations incorporelles
 681120 Dotations aux amortissements des immobilisations corporelles
@@ -229,6 +242,7 @@ const PCG_RAW = `101000 Capital
 765000 Escomptes obtenus
 766000 Gains de change
 767000 Produits sur cessions d'éléments financiers
+767100 Produits des cessions d'immobilisations financières
 768000 Autres produits financiers
 771800 Autres produits exceptionnels sur opérations de gestion
 781100 Reprises sur amortissements des immobilisations incorporelles et corporelles

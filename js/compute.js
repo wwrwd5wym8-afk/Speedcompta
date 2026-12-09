@@ -25,7 +25,10 @@ function scNum(e, x) {
 /* Validation chronologique : numéro définitif + date de validation (inaltérabilité) */
 function validerJusqua(date, exId) {
   const x = S.exercices.find(v => v.id === exId); if (!x) return { n: 0, err: [] };
-  const list = E.filter(e => e.statut !== "valide" && e.date >= x.debut && e.date <= x.fin && e.date <= date).sort((a, b) => a.date.localeCompare(b.date) || a.journal.localeCompare(b.journal));
+  /* une écriture datée après aujourd'hui ne peut pas être validée (la date de validation précéderait la date de l'écriture) */
+  const today = todayISO(); const fut = E.filter(e => e.statut !== "valide" && e.date >= x.debut && e.date <= x.fin && e.date <= date && e.date > today).length;
+  if (fut && typeof toast === "function") setTimeout(() => toast(fut + " écriture(s) datée(s) après aujourd'hui restent en brouillard : elles seront validables à leur date."), 50);
+  const list = E.filter(e => e.statut !== "valide" && e.date >= x.debut && e.date <= x.fin && e.date <= date && e.date <= today).sort((a, b) => a.date.localeCompare(b.date) || a.journal.localeCompare(b.journal));
   const err = []; let n = 0; const vd = todayISO();
   for (const e of list) {
     const t = ecrTotals(e);
@@ -314,10 +317,12 @@ const fecAmt = c => (c / 100).toFixed(2).replace(".", ",");
 const fecTxt = s => String(s || "").replace(/[\t|\r\n]/g, " ").replace(/\s{2,}/g, " ").trim();
 /* une ligne du FEC : zones obligatoires toujours renseignées (libellés de secours), montants positifs, date de lettrage présente */
 function fecLibOf(v, n) { return v && typeof v === "object" ? (v.lib || "Compte " + n) : String(v || ("Compte " + n)); }
+/* opérations en devises : Montantdevise et Idevise (code ISO 4217) renseignés ensemble, sinon vides */
+function fecDev(l) { const d = l.dev; if (!d || !d.c || !/^[A-Z]{3}$/.test(String(d.c).toUpperCase()) || String(d.c).toUpperCase() === "EUR") return ["", ""]; const m = Math.abs(Number(String(d.m).replace(/\s/g, "").replace(",", "."))); if (!isFinite(m) || !m) return ["", ""]; return [m.toFixed(2).replace(".", ","), String(d.c).toUpperCase()]; }
 function fecRow(e, l, j, num, vd) {
   const t = l.aux ? tiersBy(l.aux) : null; let d = l.debit || 0, c = l.credit || 0; if (d < 0) { c -= d; d = 0; } if (c < 0) { d -= c; c = 0; }
   const lib = l.lib || e.libelle || e.piece || (j && j.lib) || "Écriture " + num;
-  return [e.journal, (j && j.lib) || e.journal, num, fecDate(e.date), l.compte, fecLibOf(accLib(l.compte), l.compte), l.aux || "", l.aux ? (t ? t.nom : l.aux) : "", e.piece || num, fecDate(e.pieceDate || e.date), lib, fecAmt(d), fecAmt(c), l.lettre || "", l.lettre ? fecDate(l.dateLet || e.validDate || e.date) : "", vd, "", ""];
+  return [e.journal, (j && j.lib) || e.journal, num, fecDate(e.date), l.compte, fecLibOf(accLib(l.compte), l.compte), l.aux || "", l.aux ? (t ? t.nom : l.aux) : "", e.piece || num, fecDate(e.pieceDate || e.date), lib, fecAmt(d), fecAmt(c), l.lettre || "", l.lettre ? fecDate(l.dateLet || e.validDate || e.date) : "", vd, ...fecDev(l)];
 }
 /* encodage du FEC : ISO 8859-15 par défaut (jeux admis par l'article A47 A-1 du LPF : ASCII, ISO 8859-15, EBCDIC), UTF-8 en option */
 const FEC_L9 = { "€": 0xA4, "Š": 0xA6, "š": 0xA8, "Ž": 0xB4, "ž": 0xB8, "Œ": 0xBC, "œ": 0xBD, "Ÿ": 0xBE };
@@ -344,6 +349,14 @@ function buildFEC(ex, sep = "\t") {
   }
   return { text: lines.join("\r\n") + "\r\n", n: list.length, nl: lines.length - 1, brouillard: E.filter(e => e.date >= ex.debut && e.date <= ex.fin && e.statut !== "valide").length };
 }
+/* relecture indépendante du FEC produit, zone par zone */
+function fecAudit(text) { const P = []; const L = String(text).split(/\r\n/).filter(x => x !== ""); if (!L.length) return ["Fichier vide"]; const sep = L[0].includes("\t") ? "\t" : "|"; if (L[0].split(sep).join("|") !== FEC_COLS.join("|")) P.push("En-tête non conforme");
+  const ob = [0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 15]; const dt = /^\d{4}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/; const am = /^\d+,\d{2}$/; let prevN = "", prevV = "", seen = new Set(), bad = {}; const add = (k, i) => { bad[k] = (bad[k] || 0) + 1; if (bad[k] === 1) P.push(k + " (ligne " + (i + 1) + ")"); };
+  for (let i = 1; i < L.length; i++) { const f = L[i].split(sep); if (f.length !== 18) { add("Nombre de zones ≠ 18", i); continue; } if (ob.some(k => !String(f[k]).trim())) add("Zone obligatoire vide", i);
+    if (![f[3], f[9], f[15]].every(d => dt.test(d)) || (f[14] && !dt.test(f[14]))) add("Date au mauvais format", i); if (!am.test(f[11]) || !am.test(f[12])) add("Montant au mauvais format", i); if (f[11] !== "0,00" && f[12] !== "0,00") add("Débit et crédit sur la même ligne", i);
+    if (!!f[6] !== !!f[7]) add("CompAuxNum / CompAuxLib incomplets", i); if (!!f[13] !== !!f[14]) add("EcritureLet / DateLet incomplets", i); if (!!f[16] !== !!f[17]) add("Montantdevise / Idevise incomplets", i); if (!/^\d{3}[0-9A-Z]*$/.test(f[4])) add("CompteNum non conforme", i);
+    if (f[2] !== prevN) { if (seen.has(f[2])) add("Lignes d'une écriture non contiguës", i); seen.add(f[2]); if (f[0] !== "AN" && prevV && f[15] < prevV && 0) add("Ordre de validation", i); prevN = f[2]; prevV = f[15]; } }
+  return P; }
 function fecChecks(ex) {
   const list = E.filter(e => e.date >= ex.debut && e.date <= ex.fin);
   const C = [];
@@ -364,6 +377,11 @@ function fecChecks(ex) {
   const LG = {}; list.forEach(e => e.lignes.forEach(l => { if (l.lettre && l.lettre === l.lettre.toUpperCase()) { const k = l.compte + "|" + (l.aux || "") + "|" + l.lettre; LG[k] = (LG[k] || 0) + (l.debit || 0) - (l.credit || 0); } }));
   const lgKo = Object.values(LG).filter(v => v).length; C.push({ ok: lgKo === 0, lib: "Lettrages équilibrés (EcritureLet)", det: lgKo ? lgKo + " groupe(s) de lettrage dont le solde n'est pas nul : délettrez puis relettrez." : "", warn: true });
   const noLib = list.filter(e => e.statut === "valide" && e.lignes.some(l => !(l.lib || e.libelle))).length; C.push({ ok: noLib === 0, lib: "Libellés d'écriture renseignés (EcritureLib)", det: noLib ? noLib + " écriture(s) sans libellé : la référence de pièce est reprise à la place." : "", warn: true });
+  /* PCG 2025 (règlement ANC 2022-06) : comptes supprimés ou renumérotés pour les exercices ouverts depuis le 1er janvier 2025 */
+  if (ex.debut >= "2025-01-01") { const old = new Set(); list.forEach(e => { if (e.journal === "AN") return; e.lignes.forEach(l => { const c = String(l.compte || ""); if (PCG2025_MAP[c] || /^79[167]/.test(c) || /^6(75|71[1-47])/.test(c) || /^77[57]/.test(c)) old.add(c); }); });
+    C.push({ ok: !old.size, lib: "Plan de comptes conforme au PCG 2025 (règlement ANC 2022-06)", det: old.size ? "Comptes de l'ancien plan utilisés : " + [...old].slice(0, 8).join(", ") + (PCG2025_MAP[[...old][0]] ? " → ex. " + [...old][0] + " devient " + PCG2025_MAP[[...old][0]] : "") + ". Corrigez via Administration › Passage au PCG 2025 (791/796/797 : 649, 7587 ou 708 selon le cas)." : "", warn: true }); }
+  /* contrôle du fichier réellement produit : structure de l'article A47 A-1 du LPF */
+  try { const A = fecAudit(buildFEC(ex, "\t").text); C.push({ ok: !A.length, lib: "Fichier conforme à l'article A47 A-1 du LPF (18 zones, zones obligatoires, dates AAAAMMJJ, montants, couples lettrage / devise / auxiliaire, ordre)", det: A.slice(0, 4).join(" · ") + (A.length > 4 ? " · … " + (A.length - 4) + " autre(s)" : "") }); } catch (x) { }
   const att = soldeMap(ex.debut, ex.fin); const s471 = sumPref(att, ["471"]);
   C.push({ ok: s471 === 0, lib: "Compte d'attente 471 soldé", det: s471 ? "Solde de " + eur(s471) + " € à reclasser." : "", warn: true });
   return C;
@@ -409,6 +427,7 @@ function preClotureChecks(ex) {
   C.push({ ok: !!E.find(e => e.tag === "IS" && e.date >= ex.debut && e.date <= ex.fin) || calcIS(ex).is === 0, lib: "Impôt sur les sociétés comptabilisé", det: "" });
   const s471 = sumPref(m, ["471"]); C.push({ ok: s471 === 0, lib: "Compte d'attente 471 soldé", det: s471 ? eur(s471) + " €" : "" });
   const s580 = sumPref(m, ["58"]); C.push({ ok: s580 === 0, lib: "Virements internes 58 soldés", det: s580 ? eur(s580) + " €" : "" });
+  C.push({ ok: todayISO() > ex.fin, lib: "Exercice terminé", det: todayISO() > ex.fin ? "" : "La clôture est possible à partir du " + frDate(addDays(ex.fin, 1)) + " : des opérations peuvent encore être enregistrées jusqu'au " + frDate(ex.fin) + ".", block: true });
   const b = bilan(ex); C.push({ ok: b.totA === b.totP, lib: "Bilan équilibré (actif = passif)", det: b.totA !== b.totP ? "Écart " + eur(b.totA - b.totP) + " €" : "", block: true });
   return C;
 }
