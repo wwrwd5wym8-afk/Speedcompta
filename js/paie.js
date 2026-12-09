@@ -5,7 +5,7 @@
    écriture de paie), préparation DSN et comptabilisation dans la comptabilité.
    Taux 2026 indicatifs, tous modifiables dans ⚙ Paramétrer (module Paie).
    ============================================================ */
-const PAIE_TX = [["pmss", "Plafond mensuel de la sécurité sociale (€)", 4005], ["smic", "SMIC horaire brut en vigueur (€)", 12.31], ["smicRg", "SMIC de référence de la réduction générale (€)", 12.02],
+const PAIE_TX = [["pmss", "Plafond mensuel de la sécurité sociale (€)", 4005], ["smic", "SMIC horaire brut en vigueur (€) — 12,51 € depuis le 01/12/2026 (décret n° 2026-1082)", 12.51], ["smicRg", "SMIC de référence de la réduction générale (€)", 12.02],
   ["malP", "Maladie patronale (%)", 13], ["malPr", "Maladie patronale taux réduit (%)", 7], ["malSeuil", "Seuil du taux réduit maladie (× SMIC)", 2.25], ["vpS", "Vieillesse plafonnée salariale (%)", 6.9], ["vpP", "Vieillesse plafonnée patronale (%)", 8.55], ["vdS", "Vieillesse déplafonnée salariale (%)", 0.4], ["vdP", "Vieillesse déplafonnée patronale (%)", 2.11],
   ["afP", "Allocations familiales (%)", 5.25], ["afPr", "Allocations familiales taux réduit (%)", 3.45], ["afSeuil", "Seuil du taux réduit allocations familiales (× SMIC)", 3.3], ["csa", "Contribution solidarité autonomie (%)", 0.3], ["fnalP", "FNAL moins de 50 salariés (% plafonné)", 0.1], ["fnalG", "FNAL 50 salariés et plus (%)", 0.5],
   ["choP", "Assurance chômage patronale (%)", 4], ["ags", "AGS (%)", 0.25], ["rcT1S", "Retraite complémentaire T1 salariale (%)", 3.15], ["rcT1P", "Retraite complémentaire T1 patronale (%)", 4.72], ["rcT2S", "Retraite complémentaire T2 salariale (%)", 8.64], ["rcT2P", "Retraite complémentaire T2 patronale (%)", 12.95],
