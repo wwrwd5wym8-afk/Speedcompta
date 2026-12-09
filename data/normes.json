@@ -1,0 +1,10 @@
+{
+  "version": "2026.12.1",
+  "publie": "2026-12-10",
+  "fiscal": { "isReduit": 15, "isNormal": 25, "plafondReduit": 42500, "seuilCA": 10000000, "csSeuilCA": 7630000, "csAbatt": 763000, "csTaux": 3.3, "franchiseVentes": 85000, "franchiseVentesMaj": 93500, "franchiseServices": 37500, "franchiseServicesMaj": 41250, "microVentes": 203100, "microServices": 83600 },
+  "anciens": { "microVentes": [188700, 176200], "microServices": [77700, 72600] },
+  "notes": [
+    "Plafonds du régime micro 2026-2028 : 203 100 € (ventes, hébergement) et 83 600 € (services).",
+    "Franchise en base de TVA 2026 : 85 000 € / 93 500 € (ventes) et 37 500 € / 41 250 € (services) ; le seuil unique de 25 000 € n'est pas entré en vigueur."
+  ]
+}

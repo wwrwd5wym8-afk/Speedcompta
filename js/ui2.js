@@ -102,7 +102,7 @@ VIEWS.consult = () => {
   if (st.tab === "rev") body = revView(st);
   if (st.tab === "jrn") body = jrnSynth(st);
   if (st.tab === "cent") body = centView(st);
-  return topbar("Consultation · " + ex.id.replace("EX", "exercice "), "Grand livre & balance", exSelect() + `<button class="btn" data-act="exportConsult">Excel (CSV)</button><button class="btn pri" data-act="consultPdf">${ico("doc")} Export PDF</button>`) +
+  return topbar("Consultation · " + ex.id.replace("EX", "exercice "), ({ gl: "Grand livre", bal: "Balance", rev: "Révision", jrn: "Synthèse des journaux", cent: "Journal centralisateur" })[st.tab] || "Grand livre & balance", exSelect() + `<button class="btn" data-act="exportConsult">Excel (CSV)</button><button class="btn pri" data-act="consultPdf">${ico("doc")} Export PDF</button>`) +
     (typeof curSpace === "function" && curSpace() ? "" : `<div class="tabs">${tabs.map(([k, l]) => `<button class="${st.tab === k ? "on" : ""}" data-act="cTab" data-v="${k}">${l}</button>`).join("")}</div>`) + (st.tab === "rev" || st.tab === "jrn" ? "" : filters) + (st.tab === "bal" && st.bal === "G" ? `<div class="banner" style="margin-top:0">Révisez la balance compte par compte : soldes N et N-1, variations, statut et notes de révision. <button class="btn sm pri" data-act="cTab" data-v="rev">Ouvrir la balance de révision</button></div>` : "") + body;
 };
 function glData(st) {
