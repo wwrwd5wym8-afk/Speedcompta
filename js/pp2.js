@@ -95,3 +95,17 @@ mxGroup("pp", "Conseil aux particuliers", "users", {
   const _dash = VIEWS.dashboard; VIEWS.dashboard = function () { if (S && S.activite === "particulier") return VIEWS.ppHome(); return _dash.apply(this, arguments); };
   const st = document.createElement("style"); st.textContent = `.pp-home{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:6px}.pp-tile{text-align:left;background:#fff;border:1px solid #E3EAE9;border-radius:16px;padding:16px 18px;cursor:pointer;display:flex;flex-direction:column;gap:6px;font:inherit;transition:box-shadow .15s,transform .15s}.pp-tile:hover{box-shadow:0 10px 26px rgba(15,61,62,.1);transform:translateY(-1px)}.pp-tile b{font-size:16px;color:#0F3D3E}.pp-tile small{color:#5B6B6B;line-height:1.45}.pp-n{width:28px;height:28px;border-radius:50%;background:#F5B700;color:#13201F;display:grid;place-items:center;font-weight:800;font-size:13px}.pp-ck{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:8px 18px}.pp-ck .chk{font-size:14px}.pp-clause{font-size:15px;font-style:italic;background:#F5F9F8;border-left:4px solid #2F8F83;padding:10px 14px;border-radius:8px;margin:0 0 8px}`; document.head.appendChild(st);
 })();
+/* lignes éditables : projets de vie, scolarité, bénéficiaires d'assurance-vie (gestionnaires manquants) — enregistrés une fois le moteur d'actions chargé */
+(function reg() { if (typeof CHG === "undefined" || typeof ACT === "undefined") { setTimeout(reg, 30); return; }
+Object.assign(CHG, {
+  ppPL: el => { const x = (ppV("ppProj").L || [])[+el.dataset.i]; if (!x) return; x[el.dataset.f] = el.value; Store.touch(); render(); },
+  ppEc: el => { const V = ppV("ppEcol"); V.E ||= {}; const e = V.E[+el.dataset.i] ||= {}; e[el.dataset.f] = el.value; Store.touch(); render(); },
+  ppAVL: el => { const b = (ppV("ppAV").L || [])[+el.dataset.i]; if (!b) return; b[el.dataset.f] = el.value; Store.touch(); render(); }
+});
+Object.assign(ACT, {
+  ppPLAdd: () => { (ppV("ppProj").L ||= []).push({ l: "Nouveau projet", m: "5000", d: addMonths(todayISO(), 24), r: "2" }); Store.touch(); render(); },
+  ppPLDel: el => { const L = ppV("ppProj").L || []; L.splice(+el.dataset.i, 1); Store.touch(); render(); },
+  ppAVAdd: () => { (ppV("ppAV").L ||= []).push({ n: "Bénéficiaire", lien: "enfant", p: "0" }); Store.touch(); render(); },
+  ppAVDel: el => { const L = ppV("ppAV").L || []; L.splice(+el.dataset.i, 1); Store.touch(); render(); }
+});
+})();
