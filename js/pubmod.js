@@ -23,7 +23,7 @@ const PUB_V = {
 const PUB_FAM = [
   ["pme", "PME", "🏢", "soc", "complete", "Sociétés commerciales : bilan, compte de résultat et annexe complète", [], "std anc anal sit nocmp projet anc+anal anc+sit"],
   ["tpe", "TPE simplifié", "🏪", "soc", "simplifiee", "Petites entreprises : annexe simplifiée", [], "std anc anal sit nocmp anc+anal anc+sit"],
-  ["micro", "Micro-entreprise", "🔹", "soc", "micro", "Micro-entreprises : états essentiels, annexe abrégée", [], "std anc sit"],
+  ["micro", "Micro-entreprise", "🔹", "soc", "micro", "Micro-entreprises : bilan et compte de résultat, annexe facultative (dispense, art. L123-16-1 du Code de commerce)", [], "std anc sit"],
   ["bilcr", "Bilan · CR · SIG", "📊", "soc", "simplifiee", "Uniquement les états : SIG, bilan et compte de résultat", [], "std anc anal anc+anal"],
   ["bilpro", "Bilan et prospective", "🔭", "soc", "complete", "Comptes annuels + indicateurs clés et perspectives", ["x:prosp"], "std anc"],
   ["sci", "SCI à l'IR", "🏠", "sci", "simplifiee", "Société civile immobilière à l'impôt sur le revenu", [], "std anc sit"],

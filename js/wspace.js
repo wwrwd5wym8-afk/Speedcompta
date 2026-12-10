@@ -12,7 +12,7 @@ function wsCfg() { let c = {}; try { c = JSON.parse(localStorage.getItem("sc:wsM
 function wsOn() { try { return localStorage.getItem("sc:wsOn") !== "0"; } catch (e) { return true; } }
 function wsGroupOf(v) { if (typeof NAV2 === "undefined") return ""; for (const n of NAV2) { const subs = Array.isArray(n[3]) ? n[3] : []; if ((n[2] || []).includes(v) || subs.some(s => s[0] === v)) return n[0]; } return ""; }
 function wsActive() { if (!wsOn() || !S) return ""; const g = wsGroupOf(UI.view); return g && wsCfg()[g] ? g : ""; }
-function wsLabel(snap) { try { return typeof nhLabel === "function" ? nhLabel(snap) : snap.view; } catch (e) { return snap.view; } }
+function wsLabel(snap) { if (!snap || !snap.view || snap.view === "null") return "Accueil"; try { return (typeof nhLabel === "function" ? nhLabel(snap) : snap.view) || "Accueil"; } catch (e) { return (snap && snap.view) || "Accueil"; } }
 function wsBar(g) { const n = NAV2.find(x => x[0] === g); if (!n) return ""; const L = WS_LOOK[g] || ["◼", "#0F3D3E", "#13585A", ""]; const subs = (Array.isArray(n[3]) ? n[3] : []).filter(s => typeof VIEWS === "undefined" || VIEWS[s[0]] || String(s[2] || "").startsWith("sp:"));
   const cur = UI.view; const back = UI.wsBack; const bl = back ? wsLabel(back) : "Accueil";
   const act = s => { if (String(s[2] || "").startsWith("sp:")) { try { const sp = s[2].slice(3); return SPACES[sp].tabs.some(t => t[0] === cur) && (curSpace() === sp); } catch (e) { return false; } } return s[0] === cur; };
