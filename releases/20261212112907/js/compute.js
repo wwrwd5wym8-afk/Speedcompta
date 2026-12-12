@@ -207,7 +207,7 @@ function echeanceTVA(p) { // indicatif : RN → 24 du mois suivant ; CA12 → 2e
 }
 
 /* ---------------- IS ---------------- */
-const FISCAL_DEFAUT = { isReduit: 15, isNormal: 25, plafondReduit: 42500, seuilCA: 10000000, seuilAcompte: 3000, csSeuilCA: 7630000, csAbatt: 763000, csTaux: 3.3, franchiseVentes: 85000, franchiseVentesMaj: 93500, franchiseServices: 37500, franchiseServicesMaj: 41250, microVentes: 188700, microServices: 77700 };
+const FISCAL_DEFAUT = { isReduit: 15, isNormal: 25, plafondReduit: 42500, seuilCA: 10000000, seuilAcompte: 3000, csSeuilCA: 7630000, csAbatt: 763000, csTaux: 3.3, franchiseVentes: 85000, franchiseVentesMaj: 93500, franchiseServices: 37500, franchiseServicesMaj: 41250, microVentes: 203100, microServices: 83600 };
 function cfgFiscal() { return Object.assign({}, FISCAL_DEFAUT, (typeof CONFIG !== "undefined" && CONFIG.fiscal) || {}); }
 function calcIS(ex) {
   const P = S.isParams[ex.id] ||= { reint: [], deduc: [], deficitAnt: 0, isN1: 0 };

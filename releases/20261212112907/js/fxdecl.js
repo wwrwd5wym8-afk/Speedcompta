@@ -345,6 +345,7 @@ Object.entries(FD_EMB).forEach(([v, tab]) => { const _v = VIEWS[v]; if (!_v) ret
   const sw = `<div class="fd-sw"><button class="${m === "impot" ? "on" : ""}" data-act="fdEmb" data-v="${v}" data-m="impot">📄 Modèle impôt (identique)</button><button class="${m !== "impot" ? "on" : ""}" data-act="fdEmb" data-v="${v}" data-m="speedix">✨ Modèle ${esc(brNomSafeFx())}</button></div>`;
   if (m !== "impot") { const h = _v.apply(this, arguments); return sw + h; }
   const st = fdSt(); if (st.tab !== tab) { st.tab = tab; st.form = null; } st.mode = "impot"; if (tab === "tva" && typeof fxPid === "function") { try { const p = fxPid(); if (p && p !== st.per) { st.per = p; UI._fdCtx = null; } } catch (e) { } }
+  if (tab === "liasse" && UI.view === "liasseEdit") return `<p class="lead" style="margin:4px 0 10px">L'imprimé des impôts à l'identique, pré-rempli depuis la comptabilité ; chaque case reste modifiable.</p>` + sw + fdBody(true);
   return `<div class="topbar"><div><div class="eyebrow">Fiscalité</div><h1>${esc(lib)}</h1><p class="lead">L'imprimé des impôts à l'identique, pré-rempli depuis la comptabilité ; chaque case reste modifiable. Le modèle ${esc(brNomSafeFx())} présente les mêmes informations avec les outils de travail habituels.</p></div></div>` + sw + fdBody(true); }; });
 F2ACT.fdEmb = el => { (UI.sub.fdEmb ||= {})[el.dataset.v] = el.dataset.m; render(); };
 /* ---------- menu Fiscalité ---------- */

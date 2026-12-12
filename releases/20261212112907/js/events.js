@@ -329,11 +329,12 @@ document.addEventListener("click", ev => {
   if (a === "modalBg" && ev.target !== el) return;
   /* anti-doublon : un double clic sur Valider / Enregistrer / Créer / Importer ne crée jamais deux fois la même chose */
   const once = SC_ONCE.re.test(a); if (once) { const now = Date.now(), k = a + "|" + (el.dataset.id || ""); if (SC_ONCE.busy[k] || (SC_ONCE.last[k] && now - SC_ONCE.last[k] < 450)) return; SC_ONCE.last[k] = now; }
-  try { const r = ACT[a](el, ev); if (once && r && r.then) { const k = a + "|" + (el.dataset.id || ""); SC_ONCE.busy[k] = 1; r.then(() => delete SC_ONCE.busy[k], () => delete SC_ONCE.busy[k]); } if (r && r.catch) r.catch(e => { logErr("action " + a, e); toast("Action impossible (" + (e.message || e) + "). L'erreur a été enregistrée."); }); } catch (e) { logErr("action " + a, e); toast("Action impossible (" + (e.message || e) + "). L'erreur a été enregistrée."); }
+  const SA = window.SC_ASK ||= { d: 0, ok: {}, val: {} }; const again = () => ACT[a](el, ev);
+  try { SA.d++; const r = ACT[a](el, ev); if (once && r && r.then) { const k = a + "|" + (el.dataset.id || ""); SC_ONCE.busy[k] = 1; r.then(() => delete SC_ONCE.busy[k], () => delete SC_ONCE.busy[k]); } if (r && r.catch) r.catch(e => { if (typeof scAsk === "function" && scAsk(e, again)) return; logErr("action " + a, e); toast("Action impossible (" + (e.message || e) + "). L'erreur a été enregistrée."); }); } catch (e) { if (typeof scAsk === "function" && scAsk(e, again)) return; logErr("action " + a, e); toast("Action impossible (" + (e.message || e) + "). L'erreur a été enregistrée."); } finally { SA.d--; }
 });
 document.addEventListener("change", ev => {
   const el = ev.target;
-  if (el.dataset.ch && CHG[el.dataset.ch]) { try { return CHG[el.dataset.ch](el, ev); } catch (e) { logErr("modification " + el.dataset.ch, e); toast("Modification impossible (" + (e.message || e) + "). L'erreur a été enregistrée."); return; } }
+  if (el.dataset.ch && CHG[el.dataset.ch]) { const SA = window.SC_ASK ||= { d: 0, ok: {}, val: {} }; const ch = el.dataset.ch; try { SA.d++; return CHG[ch](el, ev); } catch (e) { if (typeof scAsk === "function" && scAsk(e, () => CHG[ch](el, ev))) return; logErr("modification " + el.dataset.ch, e); toast("Modification impossible (" + (e.message || e) + "). L'erreur a été enregistrée."); return; }  finally { SA.d--; } }
   if (el.dataset.m != null || el.dataset.ml != null) return modalChange(el);
 });
 let inT; document.addEventListener("input", ev => {
