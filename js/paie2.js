@@ -21,8 +21,9 @@
    - bulletin clarifié, échéancier des déclarations et paiements, fichier DSN (NEODeS) de préparation.
    ============================================================ */
 const P2_LEG = [
-  { d: "2026-01-01", smic: 12.02, smicRg: 12.02, pmss: 4005, phss: 30, tmin: 0.02, tdelta: 0.3781, tdelta50: 0.3821, rgP: 1.75, hsDed20: 1.5, hsDed250: 0.5, hsRed: 11.31, hsPlafIR: 7500, rcRate: 40, mg: 4.25, abCC: 748 },
-  { d: "2026-06-01", smic: 12.31, abCC: 766 },
+  { d: "2026-01-01", smic: 12.02, smicRg: 12.02, pmss: 4005, phss: 30, tmin: 0.02, tdelta: 0.3781, tdelta50: 0.3821, rgP: 1.75, hsDed20: 1.5, hsDed250: 0.5, hsRed: 11.31, hsPlafIR: 7500, rcRate: 40, mg: 4.25, abCC: 748, trMax: 7.32, anRepas: 5.5, anRepasHcr: 4.25, ppvMax: 3000, ppvMaxInt: 6000, rsa: 646.52, saiT: [373.33, 727.50, 1083.33, 1435.83, 1789.17, 2150.83], saiPC: 145, tsS1: 9229, tsS2: 18422 },
+  { d: "2026-04-01", rsa: 651.69 },
+  { d: "2026-06-01", smic: 12.31, abCC: 766, anRepasHcr: 4.35 },
   { d: "2026-12-01", smic: 12.51, abCC: 778 }
 ];
 /* taux 2026 (régime général, cas général) */
@@ -59,7 +60,7 @@ function p2Core(s, p, cum) { const L = p2Leg(p); const P = paieSt(); const E0 = 
   const H = pF(s.heures) || 151.67; const hebdo = pF(s.hebdo) || Math.round(H * 12 / 52 * 100) / 100; const hd = hebdo / jSem;
   const base = s.mode === "horaire" ? p2R(pF(s.tauxH) * 100 * H) : pN(s.salBase); const th = H ? base / H : 0;
   const stage = /^Stage/i.test(s.contrat || ""), appr = /Apprent/i.test(s.contrat || ""), cdd = /^CDD/i.test(s.contrat || ""), cadre = s.statut === "cadre";
-  const G = [], R = [], NS = [], info = []; const g = (lib, b, tx, mt, k) => { if (mt) G.push({ lib, base: b, tx, mt, k: k || "" }); };
+  const G = [], R = [], NS = [], info = [], mtUse = []; const g = (lib, b, tx, mt, k) => { if (mt) G.push({ lib, base: b, tx, mt, k: k || "" }); };
   if (from > to) return { s, p, vide: true, G, R, NS, brut: 0, net: 0, netAv: 0, netImp: 0, pas: 0, cotS: 0, cotP: 0, cout: 0, cum };
   const hrsMois = p2Ouvres(d1, dN, jSem, false) * hd; const val = h => p2R(base * h / hrsMois);
   g("Salaire de base", Math.round(H * 100) / 100, Math.round(th) / 100, base, "base");
@@ -70,23 +71,38 @@ function p2Core(s, p, cum) { const L = p2Leg(p); const P = paieSt(); const E0 = 
   const ABS = (Array.isArray(v.abs) ? v.abs : []).slice(); if (pF(v.absH)) ABS.push({ type: "ss", h: pF(v.absH), lib: v.absLib || "Absence non rémunérée" });
   const AL = { cp: "Congés payés", mal: "Maladie", at: "Accident du travail / maladie prof.", mat: "Maternité / paternité / naissance", ss: "Absence non rémunérée (sans solde)", inj: "Absence injustifiée", rtt: "Repos (RTT, récupération)" };
   ABS.forEach(a => { const du = a.du ? (a.du < from ? from : a.du) : from, au = a.au ? (a.au > to ? to : a.au) : du; if (a.du && du > au) return; const h = a.h != null && a.h !== "" ? pF(a.h) : p2Ouvres(du, au, jSem, true) * hd; const cal = a.du ? p2Days(du, au) : 0; const m = val(h); const per = a.du ? " du " + frDate(du) + " au " + frDate(au) : ""; const lib = (a.lib || AL[a.type] || "Absence") + per;
-    if (a.type === "cp") { const sat = p2Add(au, 1); const j = a.du ? p2Ouvrables(du, au) + (p2D(au).getUTCDay() === 5 && String(s.jSem || "5") !== "6" && !p2Ferie(sat) && a.au === au ? 1 : 0) : pF(a.j); cpJ += j; g("Absence " + lib + " (" + String(j).replace(".", ",") + " j ouvrables)", Math.round(h * 100) / 100, Math.round(base / hrsMois) / 100, -m, "cpa"); g("Indemnité de congés payés (maintien de salaire)", String(j).replace(".", ",") + " j", "", m, "cpi"); return; }
+    if (a.type === "cp") { const sat = p2Add(au, 1); const j = a.du ? p2Ouvrables(du, au) + (p2D(au).getUTCDay() === 5 && String(s.jSem || "5") !== "6" && !p2Ferie(sat) && a.au === au ? 1 : 0) : pF(a.j); cpJ += j; g("Absence " + lib + " (" + String(j).replace(".", ",") + " j ouvrables)", Math.round(h * 100) / 100, Math.round(base / hrsMois) / 100, -m, "cpa"); /* règle du plus favorable (C. trav. L. 3141-24) : maintien de salaire ou 1/10e de la rémunération brute de la période de référence au prorata des jours pris */
+      let ind = m, dixLib = ""; if (s.cp !== "caisse" && j > 0) { const R0 = p2CpRef(s, p); if (R0 && R0.acq > 0 && R0.ref > 0) { const dix = p2R(R0.ref * 0.1 * j / R0.acq); if (dix > m) { ind = dix; dixLib = " — règle du 1/10e (" + eur(R0.ref) + " × 10 % × " + String(j).replace(".", ",") + " / " + String(R0.acq).replace(".", ",") + " j)"; } } else info.push("Congés : rémunération de la période de référence inconnue, indemnité calculée au maintien de salaire (renseignez la reprise des congés pour comparer au 1/10e)."); }
+      g("Indemnité de congés payés (" + (dixLib ? "1/10e plus favorable" : "maintien de salaire") + ")", String(j).replace(".", ",") + " j", "", ind, "cpi"); if (dixLib) info.push("Congés payés" + dixLib + "."); return; }
     if (a.type === "rtt") return; /* repos rémunéré : aucune incidence */
     g("Absence " + lib, Math.round(h * 100) / 100, Math.round(base / hrsMois) / 100, -m, "abs"); paidRatioDed += m; if (a.type !== "at" && a.type !== "mat") absWorkLost += h; /* AT/MP et maternité : temps de travail effectif pour les congés (L. 3141-5) */
     if ((a.type === "mal" || a.type === "at") && a.du) { if (a.type === "mal") malJ += cal; const anc = p2Anc(s, a.deb0 || a.du); const deb0 = a.deb0 || a.du; let paidDays = 0;
       if (s.maintien !== "non" && anc >= 1) { const ext = Math.min(60, 10 * Math.floor(Math.max(0, anc - 1) / 5)); const N1 = 30 + ext, N2 = 30 + ext; const carence = a.type === "at" ? 0 : 7; const dj = cal ? m / cal : 0; let gar = 0;
-        for (let x = du; x <= au; x = p2Add(x, 1)) { const k = p2Days(deb0, x) - carence; if (k <= 0) continue; if (k <= N1) { gar += dj * 0.9; paidDays++; } else if (k <= N1 + N2) { gar += dj * 2 / 3; paidDays++; } }
-        const ijb = pN(a.ij); const c = Math.max(0, p2R(gar - ijb)); if (!c) paidDays = 0; if (c) { g("Maintien de salaire (garantie légale 90 % / 66,66 %, IJSS déduites)", "", "", c, "mai"); maintien += c; paidRatioDed -= c; } }
+        /* durées d'indemnisation appréciées sur 12 mois glissants : jours déjà indemnisés au titre d'arrêts antérieurs (C. trav. D. 1226-4) */
+        const used = p2MtUsed(s, p, deb0) + mtUse.filter(u => u.deb0 !== deb0).reduce((t, u) => t + u.n, 0); let nIdx = 0;
+        for (let x = du; x <= au; x = p2Add(x, 1)) { const k0 = p2Days(deb0, x) - carence; if (k0 <= 0) continue; const k = k0 + used; if (k <= N1) { gar += dj * 0.9; paidDays++; } else if (k <= N1 + N2) { gar += dj * 2 / 3; paidDays++; } }
+        const ijb = pN(a.ij); const c = Math.max(0, p2R(gar - ijb)); mtUse.push({ deb0, n: paidDays }); if (used) info.push("Maintien de salaire : " + used + " jour(s) déjà indemnisé(s) sur les 12 derniers mois déduits des durées."); if (!c) paidDays = 0; if (c) { g("Maintien de salaire (garantie légale 90 % / 66,66 %, IJSS déduites)", "", "", c, "mai"); maintien += c; paidRatioDed -= c; } }
       unpaidCal += Math.max(0, cal - paidDays);
     } else if (a.du) unpaidCal += cal;
     if (a.ij && a.subro) { const ijb = pN(a.ij); const n = p2R(ijb * (100 - T.ijCsg - T.ijCrds) / 100); ijNet += n; ijImp += p2R(ijb * (100 - T.ijCsgD) / 100 * (a.type === "at" ? 0.5 : 1)); /* IJ AT/MP imposables à 50 % */ NS.push({ lib: "Indemnités journalières de sécurité sociale nettes (subrogation)" + per, mt: n, k: "ij" }); } });
   /* heures supplémentaires et complémentaires */
-  const hs25 = pF(v.hs25), hs50 = pF(v.hs50), hc10 = pF(v.hc10), hc25 = pF(v.hc25); const mHs25 = p2R(hs25 * th * 1.25), mHs50 = p2R(hs50 * th * 1.5), mHc10 = p2R(hc10 * th * 1.1), mHc25 = p2R(hc25 * th * 1.25);
+  /* heures supplémentaires structurelles (contrat > 35 h, salaire de base sur 151,67 h) : majorées à 25 % jusqu'à 43 h, 50 % au-delà, proratisées en cas d'absence */
+  const fj = pF(s.forfaitJ); const pres = base ? Math.max(0, 1 - (paidRatioDed + maintien) / base) : 1; let hsS25 = 0, hsS50 = 0;
+  if (!fj && s.mode !== "horaire" && hebdo > 35.001 && H <= 151.68) { hsS25 = Math.round((Math.min(hebdo, 43) - 35) * 52 / 12 * pres * 100) / 100; hsS50 = Math.round(Math.max(0, hebdo - 43) * 52 / 12 * pres * 100) / 100; }
+  const hs25 = pF(v.hs25) + hsS25, hs50 = pF(v.hs50) + hsS50, hc10 = pF(v.hc10), hc25 = pF(v.hc25); const mHs25 = p2R(hs25 * th * 1.25), mHs50 = p2R(hs50 * th * 1.5), mHc10 = p2R(hc10 * th * 1.1), mHc25 = p2R(hc25 * th * 1.25);
   g("Heures supplémentaires majorées à 25 %", hs25, Math.round(th * 1.25) / 100, mHs25, "hs"); g("Heures supplémentaires majorées à 50 %", hs50, Math.round(th * 1.5) / 100, mHs50, "hs"); g("Heures complémentaires majorées à 10 %", hc10, Math.round(th * 1.1) / 100, mHc10, "hs"); g("Heures complémentaires majorées à 25 %", hc25, Math.round(th * 1.25) / 100, mHc25, "hs");
   const hsAmt = mHs25 + mHs50 + mHc10 + mHc25, hsH = hs25 + hs50, hcH = hc10 + hc25;
   /* primes, indemnités, avantages */
+  const ppvIn = pN(v.ppv); let ppvExo = 0, ppvCsg = 0, ppvIR = 0, ppvFS = 0, ppvFav = false;
+  if (ppvIn) { /* prime de partage de la valeur (loi 2022-1158, BOSS) */ const lim = (E0.ppvInt === "1" ? L.ppvMax * 2 : L.ppvMax) * 100; const ppvDeja = (cum && cum.ppv) || 0; ppvExo = Math.max(0, Math.min(ppvIn, lim - ppvDeja)); const exc = ppvIn - ppvExo;
+    const r12 = p2Rem12(s, p); ppvFav = eff < 50 && p <= "2026-12" && r12.rem < 3 * r12.smic; if (!ppvFav) { ppvCsg = ppvExo; ppvIR = ppvExo; if (eff >= 250) ppvFS = p2Pct(ppvExo, 20); }
+    if (exc) g("Prime de partage de la valeur (fraction au-delà de " + eur(lim) + ")", "", "", exc, "ppvS"); if (ppvExo) NS.push({ lib: "Prime de partage de la valeur (exonérée de cotisations" + (ppvFav ? ", de CSG/CRDS et d'impôt" : "") + ")", mt: ppvExo, k: "ppv" }); }
   const PR = (Array.isArray(v.primes) ? v.primes : []).concat(pN(v.prime) ? [{ lib: v.primeLib || "Prime", mt: v.prime }] : []); PR.forEach(x => g(x.lib || "Prime", "", "", pN(x.mt), "prime"));
-  const avn = pN(v.avn); g("Avantage en nature " + (v.avnLib || ""), "", "", avn, "avn");
+  /* avantage en nature nourriture : forfait 5,50 € par repas en 2026 (HCR : minimum garanti), négligé si la participation du salarié atteint 50 % du forfait */
+  const nRep = pF(v.repas); let avnRep = 0; if (nRep) { const fo = E0.hcr === "1" ? L.anRepasHcr : L.anRepas; const part = pF(v.repasPart); avnRep = part >= fo / 2 ? 0 : p2R(nRep * (fo - part) * 100); g("Avantage en nature nourriture (" + String(nRep).replace(".", ",") + " repas × " + String(Math.round((fo - part) * 100) / 100).replace(".", ",") + " €)", nRep, fo, avnRep, "avn"); }
+  const avn = pN(v.avn) + avnRep; g("Avantage en nature " + (v.avnLib || ""), "", "", pN(v.avn), "avn");
+  /* titres-restaurant : part patronale exonérée si comprise entre 50 et 60 % de la valeur et dans la limite de 7,32 € par titre (2026) */
+  const trN = pF(v.trNb), trV = pF(E0.trVal || 10), trP = pF(E0.trPat || 60); let trSoum = 0; if (trN) { const patU = trV * trP / 100; const perU = trP < 50 || trP > 60 ? patU : Math.max(0, patU - L.trMax); trSoum = p2R(trN * perU * 100); g("Titres-restaurant : part patronale soumise (" + (trP < 50 || trP > 60 ? "participation hors 50–60 %" : "au-delà de " + String(L.trMax).replace(".", ",") + " € par titre") + ")", trN, Math.round(perU * 100) / 100, trSoum, "trs"); }
   /* sortie : indemnités de rupture (calculées dans l'onglet Sorties) */
   const SO = v.sortie || null; let indExo = 0, indSoumis = 0, indFisc = 0, rcContrib = 0, indCsg = 0, ind = null;
   if (SO) { if (pN(SO.icp)) g("Indemnité compensatrice de congés payés (" + String(SO.icpJ || "").replace(".", ",") + " j)", "", "", pN(SO.icp), "icp"); if (pN(SO.prec)) g("Indemnité de fin de contrat (précarité 10 %)", "", "", pN(SO.prec), "prec"); if (pN(SO.preavis)) g("Indemnité compensatrice de préavis", "", "", pN(SO.preavis), "prev");
@@ -105,7 +121,7 @@ function p2Core(s, p, cum) { const L = p2Leg(p); const P = paieSt(); const E0 = 
   /* stagiaire : franchise 15 % du plafond horaire */
   let assiette = brut; if (stage) { const hp = Math.max(0, p2Ouvres(from, to, jSem, true) * hd); const fr = p2R(L.phss * 100 * 0.15 * hp); assiette = Math.max(0, brut - fr); info.push("Gratification exonérée dans la limite de " + eur(fr) + " (15 % du plafond horaire × " + Math.round(hp) + " h)."); }
   /* plafond proratisé et régularisation progressive */
-  let pm = L.pmss * 100; if (partiel && E0.prorPartiel !== "non") pm = p2R(pm * Math.min(1, H / 151.67)); const empCal = Math.max(0, p2Days(from, to) - unpaidCal); const pmM = p2R(pm * empCal / nbJ);
+  let pm = L.pmss * 100; if (partiel && E0.prorPartiel !== "non") pm = p2R(pm * Math.min(1, H / 151.67)); if (fj && fj < 218) pm = p2R(pm * fj / 218); /* forfait jours réduit : plafond × forfait / 218 */ const empCal = Math.max(0, p2Days(from, to) - unpaidCal); const pmM = p2R(pm * empCal / nbJ);
   cum = Object.assign({ brut: 0, plaf: 0, T1: 0, T2: 0, T4: 0, rgB: 0, rgS: 0, rg: 0, hsExo: 0, netImp: 0, pas: 0, cotS: 0, cotP: 0, net: 0, hs: 0, apprExo: 0, mois: 0 }, cum || {});
   const cB = cum.brut + assiette, cP = cum.plaf + pmM; const T1c = Math.min(cB, cP), T2c = Math.max(0, Math.min(cB, 8 * cP) - cP), T4c = Math.min(cB, 4 * cP);
   const T1 = T1c - cum.T1, T2 = T2c - cum.T2, T4 = T4c - cum.T4; const TB = assiette;
@@ -136,8 +152,11 @@ function p2Core(s, p, cum) { const L = p2Leg(p); const P = paieSt(); const E0 = 
   c(A, "urssaf", "Contribution à la formation professionnelle", TB, 0, eff >= 11 ? T.fp11 : T.fp, "fp"); if (E0.taExo !== "1") c(A, "urssaf", "Taxe d'apprentissage (part principale 0,59 % + solde 0,09 %)", TB, 0, T.ta, "ta"); if (cdd) c(A, "urssaf", "Contribution CPF des titulaires de CDD", TB, 0, T.cpfCdd, "cpf");
   if (eff >= 11 && (prevPat + mutPat)) c(A, "urssaf", "Forfait social sur la prévoyance et la complémentaire santé", prevPat + mutPat, 0, T.fs, "fs");
   if (rcContrib) R.push({ grp: A, org: "urssaf", lib: "Contribution patronale sur l'indemnité de rupture (" + L.rcRate + " %)", base: indExo, tS: "", mS: 0, tP: L.rcRate, mP: rcContrib, k: "rc", ob: true });
+  if (ppvFS) R.push({ grp: A, org: "urssaf", lib: "Forfait social sur la prime de partage de la valeur (20 %)", base: ppvExo, tS: "", mS: 0, tP: 20, mP: ppvFS, k: "fsppv", ob: true });
+  /* taxe sur les salaires (employeurs non assujettis à la TVA sur 90 % au moins de leur chiffre d'affaires) : barème progressif CGI art. 231, seuils 2026 en douzièmes, base = assiette de la CSG sans abattement × rapport d'assujettissement */
+  if (E0.taxeSal === "1") { const rap = (pF(E0.tsRap) || 100) / 100; const b = p2R((assiette + prevPat + mutPat + ppvCsg) * rap); const s1 = p2R(L.tsS1 * 100 / 12), s2 = p2R(L.tsS2 * 100 / 12); const ts = p2Pct(b, 4.25) + p2Pct(Math.max(0, Math.min(b, s2) - s1), 4.25) + p2Pct(Math.max(0, b - s2), 9.35); if (ts) R.push({ grp: A, org: "dgfip", lib: "Taxe sur les salaires (4,25 % / 8,50 % / 13,60 %)" + (rap < 1 ? " × rapport " + Math.round(rap * 1000) / 10 + " %" : ""), base: b, tS: "", mS: 0, tP: "", mP: ts, k: "ts", ob: true }); info.push("Taxe sur les salaires calculée par douzièmes : régularisation annuelle et abattement des associations (24 256 €) à appliquer sur la déclaration annuelle."); }
   /* CSG / CRDS */
-  const hsCsgBase = p2Pct(hsAmt, T.csgAb); let csgAss = apprOld ? 0 : Math.max(0, assiette - exoS - indSoumis); const abat = Math.min(csgAss, 4 * pmM); let bCsg = p2Pct(abat, T.csgAb) + (csgAss - abat) + prevPat + mutPat;
+  const hsCsgBase = p2Pct(hsAmt, T.csgAb); let csgAss = apprOld ? 0 : Math.max(0, assiette - exoS - indSoumis); const abat = Math.min(csgAss, 4 * pmM); let bCsg = p2Pct(abat, T.csgAb) + (csgAss - abat) + prevPat + mutPat + p2Pct(ppvCsg, T.csgAb);
   const bD = Math.max(0, bCsg - hsCsgBase); const mD = p2Pct(bD, T.csgD), mN = p2Pct(bCsg, T.csgN) + p2Pct(hsCsgBase, T.csgD), mC = p2Pct(bCsg, T.crds);
   if (mD) R.push({ grp: "CSG / CRDS", org: "urssaf", lib: "CSG déductible de l'impôt sur le revenu", base: bD, tS: T.csgD, mS: mD, tP: "", mP: 0, k: "csgd", ob: true });
   R.push({ grp: "CSG / CRDS", org: "urssaf", lib: "CSG/CRDS non déductible de l'impôt sur le revenu" + (hsCsgBase ? " (dont CSG sur heures sup.)" : ""), base: bCsg, tS: Math.round((T.csgN + T.crds) * 100) / 100, mS: mN + mC, tP: "", mP: 0, k: "csgn", ob: true });
@@ -149,10 +168,10 @@ function p2Core(s, p, cum) { const L = p2Leg(p); const P = paieSt(); const E0 = 
   /* réduction salariale HS (CSS L. 241-17, D. 241-21) : taux = cotisations salariales d'assurance vieillesse et de retraite complémentaire / rémunération, dans la limite de 11,31 % */
   const vieilS = R.filter(r => ["vp", "vd", "t1", "ceg1", "t2", "ceg2", "cet"].includes(r.k)).reduce((a, r) => a + (r.mS || 0), 0); const txV = TB ? Math.floor(vieilS / TB * 1e6) / 1e4 : 0; const txHs = Math.min(L.hsRed, txV);
   if (hsAmt && txHs > 0) { hsRed = p2Pct(hsAmt, txHs); R.push({ grp: X, org: "urssaf", lib: "Réduction de cotisations salariales sur heures supplémentaires et complémentaires", base: hsAmt, tS: -txHs, mS: -hsRed, tP: "", mP: 0, k: "hsred", ob: true }); }
-  if (hsH) { /* déduction forfaitaire patronale : toutes entreprises depuis le 01/01/2026 (LFSS 2026) */ const u = eff < 20 ? L.hsDed20 : L.hsDed250; const d = p2R(hsH * u * 100); R.push({ grp: X, org: "urssaf", lib: "Déduction forfaitaire patronale heures supplémentaires (" + String(u).replace(".", ",") + " € / h)", base: hsH, tS: "", mS: 0, tP: "", mP: -d, k: "hsded", ob: true }); }
+  if (hsH) { /* déduction forfaitaire patronale : toutes entreprises depuis le 01/01/2026 (LFSS 2026) */ const u = eff < 20 ? L.hsDed20 : L.hsDed250; const d = p2R(hsH * u * 100 + 1e-6); R.push({ grp: X, org: "urssaf", lib: "Déduction forfaitaire patronale heures supplémentaires (" + String(u).replace(".", ",") + " € / h)", base: hsH, tS: "", mS: 0, tP: "", mP: -d, k: "hsded", ob: true }); }
   /* RGDU annualisée */
   let rgMonth = 0, C = 0; const cRgB = cum.rgB + (stage ? 0 : TB); let cRgS = cum.rgS;
-  if (!stage && s.rgdu !== "non") { const salFull = base; const paidSal = Math.max(0, base - paidRatioDed); const ratio = salFull ? Math.min(1, paidSal / salFull) : 0; cRgS += p2R(L.smicRg * 100 * (p2Hn(H) * ratio + hsH + hcH));
+  if (!stage && s.rgdu !== "non") { const salFull = base; const paidSal = Math.max(0, base - paidRatioDed); const ratio = salFull ? Math.min(1, paidSal / salFull) : 0; cRgS += p2R(L.smicRg * 100 * ((fj ? 35 * 52 / 12 * Math.min(1, fj / 218) : p2Hn(H)) * ratio + hsH + hcH)); /* forfait jours : SMIC × 151,67 h × forfait / 218 */
     const Tmax = L.tmin + (eff >= 50 ? L.tdelta50 : L.tdelta); if (cRgB > 0 && cRgB < 3 * cRgS) { const x = 0.5 * (3 * cRgS / cRgB - 1); C = Math.min(Tmax, Math.round((L.tmin + (eff >= 50 ? L.tdelta50 : L.tdelta) * Math.pow(Math.max(0, x), L.rgP)) * 10000) / 10000); }
     const rgCum = p2R(C * cRgB); rgMonth = rgCum - cum.rg; cum.rgNew = rgCum;
     if (rgMonth) { const irc = p2R(rgMonth * 0.0601 / Tmax); const urs = rgMonth - irc; R.push({ grp: X, org: "urssaf", lib: "Réduction générale dégressive des cotisations patronales (Urssaf)", base: TB, tS: "", mS: 0, tP: -Math.round(C * 10000) / 100, mP: -urs, k: "rgdu", ob: true }); R.push({ grp: X, org: "retraite", lib: "Réduction générale dégressive (retraite complémentaire)", base: TB, tS: "", mS: 0, tP: "", mP: -irc, k: "rgdu2", ob: true }); } }
@@ -161,23 +180,35 @@ function p2Core(s, p, cum) { const L = p2Leg(p); const P = paieSt(); const E0 = 
   const csgND = mN + mC + indCsgN; const tr = pF(v.trNb), trVal = pF(E0.trVal || 10), trPct = pF(E0.trPat || 60); const trSal = p2R(tr * trVal * 100 * (100 - trPct) / 100), trPat = p2R(tr * trVal * 100 * trPct / 100);
   const transp = pN(v.transport !== undefined && v.transport !== "" ? v.transport : s.transport); const FR = (Array.isArray(v.frais) ? v.frais : []); FR.forEach(x => NS.push({ lib: x.lib || "Remboursement de frais professionnels", mt: pN(x.mt), k: "frais" })); const frais = FR.reduce((a, x) => a + pN(x.mt), 0);
   if (transp) NS.push({ lib: "Remboursement des frais de transport (50 % de l'abonnement)", mt: transp, k: "transp" }); if (indExo) NS.push({ lib: (SO.motif === "rc" ? "Indemnité de rupture conventionnelle" : SO.motif === "retraite" ? "Indemnité de mise à la retraite" : "Indemnité de licenciement") + " (fraction exonérée)", mt: indExo, k: "ind" });
-  const netAv = brut - cotS - avn - trSal + transp + frais + ijNet + indExo;
+  const netAv = brut - cotS - avn - trSoum - trSal + transp + frais + ijNet + indExo + ppvExo;
   /* net imposable */
   let hsExo = 0; if (hsAmt) { const hsCot = Math.max(0, p2Pct(hsAmt, txV + (alsace ? T.malAM : 0)) - hsRed); hsExo = Math.max(0, Math.min(hsAmt - hsCot, L.hsPlafIR * 100 - cum.hsExo)); }
-  let netImp = brut - (cotS - csgND) + mutPat - hsExo + ijImp + indFisc; let apprExo = 0; if (appr || stage) { /* apprentis et stagiaires : exonération d'impôt dans la limite du SMIC annuel (CGI art. 81 bis et 81-36°) */ apprExo = Math.max(0, Math.min(netImp, p2SmicAn(p.slice(0, 4)) - cum.apprExo)); netImp -= apprExo; } netImp = Math.max(0, netImp);
+  let netImp = brut - (cotS - csgND) + mutPat - hsExo + ijImp + indFisc + ppvIR; let apprExo = 0; if (appr || stage) { /* apprentis et stagiaires : exonération d'impôt dans la limite du SMIC annuel (CGI art. 81 bis et 81-36°) */ apprExo = Math.max(0, Math.min(netImp, p2SmicAn(p.slice(0, 4)) - cum.apprExo)); netImp -= apprExo; } netImp = Math.max(0, netImp);
   const neutre = s.pasType === "neutre" || s.pas === "" || s.pas == null;
   /* contrats courts (CDD ou mission de 2 mois au plus) au taux neutre : abattement d'un demi-SMIC net imposable sur l'assiette, pendant les 2 premiers mois (CGI art. 204 H, BOI-BAREME-000037) */
   let basePas = netImp, abCC = 0; const fin = s.finPrevue || s.sortie || ""; if (neutre && (v.pas === undefined || v.pas === "") && cdd && s.entree && fin && fin <= p2Add(p2S(new Date(Date.UTC(+s.entree.slice(0, 4), +s.entree.slice(5, 7) + 1, +s.entree.slice(8, 10)))), -1) && p <= p2S(new Date(Date.UTC(+s.entree.slice(0, 4), +s.entree.slice(5, 7) + 1, 1))).slice(0, 7)) { abCC = (L.abCC || 0) * 100; basePas = Math.max(0, netImp - abCC); }
   const tPas = v.pas !== undefined && v.pas !== "" ? pF(v.pas) : neutre ? p2Neutre(basePas, p) : pF(s.pas); const pas = Math.max(0, p2Pct(basePas, tPas)); if (abCC) info.push("Contrat court au taux neutre : abattement de " + eur(abCC) + " sur l'assiette du prélèvement à la source.");
-  const acompte = pN(v.acompte), autres = pN(v.retenue), saisie = pN(v.saisie); const net = netAv - pas - acompte - autres - saisie;
-  const mns = brut - cotS + ijNet + (p >= "2027-01" ? prevPat + mutPat : 0); /* MNS : IJSS subrogées nettes incluses (BOSS) ; part patronale PSC à compter de 2027 */
-  const cout = brut + cotP + transp + trPat + frais + indExo;
+  const acompte = pN(v.acompte), autres = pN(v.retenue); const saiDem = pN(v.saisie);
+  /* saisie sur salaire (C. trav. L. 3252-2 et R. 3252-2, barème 2026) : fraction saisissable calculée sur la rémunération nette après prélèvement à la source, hors remboursements de frais, seuils majorés de 145 € par personne à charge ; le salarié conserve au moins le RSA (personne seule) */
+  let saisie = 0, saiQ = 0; if (saiDem) { const baseS = netAv - pas - frais - transp; const pc = pF(s.persCharge) * L.saiPC; const F = [1 / 20, 1 / 10, 1 / 5, 1 / 4, 1 / 3, 2 / 3]; let prev = 0; L.saiT.forEach((t, i) => { const hi = p2R((t + pc) * 100); const part = Math.max(0, Math.min(baseS, hi) - prev); saiQ += part * F[i]; prev = Math.max(prev, hi); }); saiQ += Math.max(0, baseS - prev); saiQ = Math.max(0, Math.min(p2R(saiQ), baseS - p2R(L.rsa * 100)));
+    saisie = v.saisieType === "pa" ? Math.min(saiDem, Math.max(0, baseS - p2R(L.rsa * 100))) : Math.min(saiDem, saiQ); if (saisie < saiDem) info.push("Saisie sur salaire limitée à la fraction saisissable : " + eur(saisie) + " retenus sur " + eur(saiDem) + " demandés."); }
+  const net = netAv - pas - acompte - autres - saisie;
+  const mns = brut - cotS + ijNet + ppvExo + (p >= "2027-01" ? prevPat + mutPat : 0); /* MNS : IJSS subrogées nettes incluses (BOSS) ; part patronale PSC à compter de 2027 */
+  const cout = brut + cotP + transp + trPat + frais + indExo + ppvExo;
   /* congés payés acquis sur le mois */
   const wdM = p2Ouvres(d1, dN, jSem, false); const lost = wdM ? Math.min(1, absWorkLost / (wdM * hd)) : 0; const malShare = wdM && malJ ? Math.min(lost, (malJ * 5 / 7) / wdM) : 0;
   const cpAcq = s.cp === "caisse" ? 0 : Math.round((2.5 * (1 - lost) + 2 * malShare) * 100) / 100;
   /* cumuls */
-  const nc = { brut: cB, plaf: cP, T1: T1c, T2: T2c, T4: T4c, rgB: cRgB, rgS: cRgS, rg: cum.rgNew != null ? cum.rgNew : cum.rg, hsExo: cum.hsExo + hsExo, netImp: cum.netImp + netImp, pas: cum.pas + pas, cotS: cum.cotS + cotS, cotP: cum.cotP + cotP, net: cum.net + net, hs: cum.hs + hsAmt, apprExo: cum.apprExo + apprExo, mois: cum.mois + 1, brutReel: (cum.brutReel || 0) + brut };
-  return { s, p, H, th, base, G, R, NS, basePas, abCC, ind, indCsg, txHs, brut, assiette, T1, T2, T4, TB, pmM, empCal, nbJ, cotS, cotP, allg, netAv, netImp, tPas, neutre, pas, hs: hsAmt, hsH, hsExo, trNb: tr, trSal, trPat, transp, frais, ijNet, acompte, autres: autres + saisie, saisie, avn, net, mns, cout, cpPris: cpJ, cpAcq, C, rgMonth, smicM, bCsg, info, cum: nc, eff, indExo, rcContrib, mutPat, prevPat, from, to, empty: false }; }
+  const nc = { brut: cB, plaf: cP, T1: T1c, T2: T2c, T4: T4c, rgB: cRgB, rgS: cRgS, rg: cum.rgNew != null ? cum.rgNew : cum.rg, hsExo: cum.hsExo + hsExo, netImp: cum.netImp + netImp, pas: cum.pas + pas, cotS: cum.cotS + cotS, cotP: cum.cotP + cotP, net: cum.net + net, hs: cum.hs + hsAmt, hsH: (cum.hsH || 0) + hsH, ppv: (cum.ppv || 0) + ppvExo, apprExo: cum.apprExo + apprExo, mois: cum.mois + 1, brutReel: (cum.brutReel || 0) + brut };
+  return { s, p, H, th, base, G, R, NS, basePas, abCC, ind, indCsg, txHs, mtUse, saiQ, saiDem, ppvExo, ppvFav, trSoum, hsS25, hsS50, brut, assiette, T1, T2, T4, TB, pmM, empCal, nbJ, cotS, cotP, allg, netAv, netImp, tPas, neutre, pas, hs: hsAmt, hsH, hsExo, trNb: tr, trSal, trPat, transp, frais, ijNet, acompte, autres: autres + saisie, saisie, avn, net, mns, cout, cpPris: cpJ, cpAcq, C, rgMonth, smicM, bCsg, info, cum: nc, eff, indExo, rcContrib, mutPat, prevPat, from, to, empty: false }; }
+/* période de référence des congés en cours de prise (1er juin N-1 – 31 mai N) : rémunération brute et droits acquis */
+function p2CpRef(s, p) { const y = +p.slice(0, 4), m = +p.slice(5, 7); const end = (m >= 6 ? y : y - 1) + "-05"; const start = (m >= 6 ? y - 1 : y - 2) + "-06";
+  if (pN(s.cpRefBrut) && s.cpRefPer === start) return { ref: pN(s.cpRefBrut), acq: pF(s.cpRefAcq) || 30 };
+  if (s.entree && s.entree.slice(0, 7) > end) return null; try { const C = paieCP(s, end); if (!C || !C.ref) return null; return { ref: C.ref, acq: C.acq }; } catch (e) { return null; } }
+/* jours de maintien déjà indemnisés au titre d'autres arrêts au cours des 12 mois précédant le mois p */
+function p2MtUsed(s, p, deb0) { const lim = p2Add(deb0, -365); let n = 0; for (let i = 1; i <= 12; i++) { const k = p2S(new Date(Date.UTC(+p.slice(0, 4), +p.slice(5, 7) - 1 - i, 1))).slice(0, 7); if (s.entree && s.entree.slice(0, 7) > k) break; const P = paieSt(); if (!P.per[k] || !P.per[k][s.id] || !(P.per[k][s.id].abs || []).some(a => a.type === "mal" || a.type === "at")) continue; const B = p2Calc(s, k); (B.mtUse || []).forEach(u => { if (u.deb0 !== deb0 && u.deb0 >= lim) n += u.n; }); } return n; }
+/* rémunération brute des 12 mois précédents et SMIC correspondant (condition de la PPV) */
+function p2Rem12(s, p) { let rem = 0, smic = 0; for (let i = 1; i <= 12; i++) { const k = p2S(new Date(Date.UTC(+p.slice(0, 4), +p.slice(5, 7) - 1 - i, 1))).slice(0, 7); if (s.entree && s.entree.slice(0, 7) > k) break; const B = p2Calc(s, k); if (B.vide) continue; rem += B.brut; smic += p2R(p2SmicM(k) * Math.min(1, p2Hn(B.H) / (35 * 52 / 12))); } if (!smic) { smic = p2SmicM(p); rem = pN(s.salBase); } return { rem, smic }; }
 /* mois successifs de l'année jusqu'à p (régularisation progressive) */
 const P2_MEMO = new Map(); let P2_VER = 0;
 function p2Key(s, p) { const P = paieSt(); const y = p.slice(0, 4); const per = Object.keys(P.per).filter(k => k.slice(0, 4) === y && k <= p).sort().map(k => [k, P.per[k][s.id] || null]); return JSON.stringify([s, P.ets, per, p]); }
@@ -196,6 +227,9 @@ paieCP = function (s, p) { const P = paieSt(); const y = +p.slice(0, 4), m = +p.
     if (!/Apprent|Professionnal|Stage/i.test(s.contrat || "") && B.base < min) add("ko", "Salaire de base (" + eur(B.base) + ") inférieur au SMIC en vigueur (" + String(L.smic).replace(".", ",") + " €/h × " + String(H).replace(".", ",") + " h = " + eur(min) + ").");
     if (s.statut === "cadre" && !pF(s.prevP) && !B.prevPat) add("warn", "Cadre : prévoyance décès 1,50 % T1 obligatoire (ANI 2017).");
     if (B.net < 0) add("ko", "Net à payer négatif : vérifier les retenues et acomptes.");
+    const cont = pF(P.ets.contingent) || 220; if (B.cum && B.cum.hsH > cont) add("warn", "Heures supplémentaires : " + String(Math.round(B.cum.hsH * 100) / 100).replace(".", ",") + " h depuis le 1er janvier, au-delà du contingent annuel de " + cont + " h (contrepartie obligatoire en repos à accorder, C. trav. L. 3121-30).");
+    if (B.hsS25 && s.mode !== "horaire") { } if (pF(s.hebdo) > 48) add("ko", "Durée hebdomadaire supérieure à 48 h : maximum légal dépassé (C. trav. L. 3121-20).");
+    const trP = pF(P.ets.trPat || 60); if (pF(pVars(p, s.id).trNb) && (trP < 50 || trP > 60)) add("warn", "Titres-restaurant : participation patronale de " + trP + " % hors de la fourchette 50–60 %, la part patronale est entièrement soumise à cotisations.");
     if (pN(pVars(p, s.id).saisie)) add("warn", "Saisie sur salaire : vérifier la quotité saisissable (barème des saisies) et la fraction insaisissable.");
     (pVars(p, s.id).abs || []).forEach(a => { if ((a.type === "mal" || a.type === "at") && !pN(a.ij) && p2Anc(s, a.du || p + "-01") >= 1) add("warn", "Arrêt " + (a.type === "mal" ? "maladie" : "AT") + " du " + frDate(a.du) + " : montant des IJSS non saisi (le maintien est calculé IJSS non déduites)."); });
     if (B.empCal < B.nbJ && !s.entree && !s.sortie && B.pmM < (L.pmss * 100)) { } });
