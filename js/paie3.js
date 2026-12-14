@@ -254,6 +254,12 @@ const P3_REGL = [
   ["a", "Indemnité légale de licenciement (1/4 puis 1/3 de mois, ancienneté à la fin du préavis), départ volontaire à la retraite", "C. trav. R. 1234-2, D. 1237-1"],
   ["a", "Régime social et fiscal des indemnités de rupture (2 PASS, 6 PASS, 10 PASS), contribution patronale 40 %, salarié pouvant liquider sa retraite", "CGI 80 duodecies, CSS L. 137-12"],
   ["a", "Certificat de travail, reçu pour solde de tout compte, rappel attestation France Travail (FCTU)", "C. trav. D. 1234-6, L. 1234-20"]]],
+ ["Automatisation", [
+  ["a", "Paie automatique en un clic ou programmée : préparation, calcul, contrôles bloquants, validation, bulletins PDF, virements SEPA, écriture comptable, provision des congés, DSN, mois suivant", "Paie › Traitements"],
+  ["a", "Profil conventionnel appliqué automatiquement (ancienneté, 13e mois, maintien, prévoyance, minima, préavis, indemnité) — disposition la plus favorable", "Paie › Convention"],
+  ["a", "Éléments permanents reportés chaque mois, complément SMIC automatique, reliquat de congés N-1 calculé", "Fiche salarié"],
+  ["a", "Import des variables (CSV, Excel) et des taux de prélèvement à la source (retour DGFiP)", "Variables, Salariés"],
+  ["a", "Simulateur brut → net, net → brut, coût → brut", "Paie › Simulateur"]]],
  ["Déclarations, paiements, comptabilité", [
   ["a", "Échéancier DSN / Urssaf / Agirc-Arrco / PAS (5 ou 15), virements SEPA, écriture de paie équilibrée", "CSS R. 243-6"],
   ["p", "Fichier DSN NEODeS P26V01 : à valider avec DSN-val avant dépôt", "Cahier technique DSN 2026.1"]]],
