@@ -7,10 +7,12 @@
    - réglage Oui/Non dans Paramètres
    ========================================================================== */
 const NH = { list: [], i: -1, lock: false };
+/* position de défilement mémorisée par un écouteur passif : lire window.scrollY pendant l'affichage forçait un recalcul complet de la mise en page (lenteurs) */
+let NH_Y = 0; try { window.addEventListener("scroll", () => { NH_Y = window.pageYOffset; }, { passive: true }); } catch (e) { } const nhY = () => NH_Y;
 const NH_SUB = ["consult", "grid", "br", "pz", "saisie", "tiers", "pc", "inbox", "sdm", "factu", "let", "prv", "ged", "jsy"];
 function nhOn() { try { return localStorage.getItem("sc:nhOn") !== "0"; } catch (e) { return true; } }
 function nhSnap() { const sub = {}; NH_SUB.forEach(k => { const v = UI.sub && UI.sub[k]; if (v && typeof v === "object") { try { sub[k] = JSON.parse(JSON.stringify(v, (key, val) => val instanceof Set ? [...val] : val)); } catch (e) { } } });
-  let sp = UI.space || ""; try { sp = curSpace() || sp; } catch (e) { } return { view: UI.view, space: sp, spTab: Object.assign({}, UI.spTab || {}), sub, soc: S && S.id, at: Date.now(), y: window.scrollY }; }
+  let sp = UI.space || ""; try { sp = curSpace() || sp; } catch (e) { } return { view: UI.view, space: sp, spTab: Object.assign({}, UI.spTab || {}), sub, soc: S && S.id, at: Date.now(), y: nhY() }; }
 function nhSig(s) { const u = s.sub || {}; const c = u.consult || {}, g = u.grid || {}, b = u.br || {}, p = u.pz || {}, sa = u.saisie || {}, t = u.tiers || {}, pc = u.pc || {};
   let sp = ""; try { const k = s.space; if (k && SPACES[k]) sp = k + ":" + (s.spTab || {})[k]; } catch (e) { }
   return [s.soc, s.view, sp, c.tab, c.tab === "gl" ? c.compte : "", g.j, g.m, b.type, b.mode, p.tab, sa.journal, sa.month, t.type, pc.tab].join("|"); }
@@ -26,9 +28,9 @@ function nhLabel(s) { let l = ""; try { l = typeof actView === "function" ? actV
 function nhRecord() { if (NH.lock || !nhOn() || !S || !UI.view || UI.view === "welcome") return; const cur = NH.list[NH.i];
   /* même page : la copie de l'état est différée (une fois la saisie terminée), pas refaite à chaque affichage */
   let sp0 = UI.space || ""; try { sp0 = curSpace() || sp0; } catch (e) { } const sig0 = nhSig({ soc: S && S.id, view: UI.view, space: sp0, spTab: UI.spTab || {}, sub: UI.sub || {} });
-  if (cur && cur.sig === sig0) { cur.y = window.scrollY; clearTimeout(NH.tmS); NH.tmS = setTimeout(() => { try { if (NH.list[NH.i] === cur) cur.sub = nhSnap().sub; } catch (e) { } }, 600); return; }
+  if (cur && cur.sig === sig0) { cur.y = nhY(); clearTimeout(NH.tmS); NH.tmS = setTimeout(() => { try { if (NH.list[NH.i] === cur) cur.sub = nhSnap().sub; } catch (e) { } }, 600); return; }
   const s = nhSnap(); const sig = nhSig(s);
-  if (cur && (cur.sig === sig || (cur.view === s.view && nhLabel(s) === cur.lab))) { cur.sub = s.sub; cur.sig = sig; cur.y = window.scrollY; return; }
+  if (cur && (cur.sig === sig || (cur.view === s.view && nhLabel(s) === cur.lab))) { cur.sub = s.sub; cur.sig = sig; cur.y = nhY(); return; }
   if (cur) cur.y = NH.lastY != null ? NH.lastY : cur.y;
   NH.list = NH.list.slice(0, NH.i + 1); s.sig = sig; s.lab = nhLabel(s); NH.list.push(s); if (NH.list.length > 80) NH.list.shift(); NH.i = NH.list.length - 1;
   try { history.pushState({ nh: NH.i }, "", location.href.split("#")[0] + "#" + encodeURIComponent(s.view)); } catch (e) { }
@@ -39,8 +41,8 @@ function nhPins() { try { return JSON.parse(localStorage.getItem("sc:nhPins") ||
 function nhApply(s) { if (!s) return; if (s.soc && S && s.soc !== S.id) { toast("Cette page appartient à un autre dossier."); return; }
   NH.lock = true; try { UI.modal = null; UI.space = s.space || UI.space; UI.spTab = Object.assign({}, UI.spTab || {}, s.spTab || {}); Object.keys(s.sub || {}).forEach(k => { try { UI.sub[k] = JSON.parse(JSON.stringify(s.sub[k])); } catch (e) { } }); UI.view = s.view; try { localStorage.setItem("sc:view", s.view); } catch (e) { } render(); } finally { NH.lock = false; }
   const y = s.y || 0; requestAnimationFrame(() => window.scrollTo(0, y)); }
-function nhGo(d) { const n = NH.i + d; if (n < 0 || n >= NH.list.length) return; NH.lastY = window.scrollY; NH.list[NH.i].y = window.scrollY; NH.i = n; nhApply(NH.list[n]); NH.menu = null; render(); }
-function nhJump(n) { if (n < 0 || n >= NH.list.length) return; NH.list[NH.i].y = window.scrollY; NH.i = n; nhApply(NH.list[n]); NH.menu = null; render(); }
+function nhGo(d) { const n = NH.i + d; if (n < 0 || n >= NH.list.length) return; NH.lastY = nhY(); NH.list[NH.i].y = nhY(); NH.i = n; nhApply(NH.list[n]); NH.menu = null; render(); }
+function nhJump(n) { if (n < 0 || n >= NH.list.length) return; NH.list[NH.i].y = nhY(); NH.i = n; nhApply(NH.list[n]); NH.menu = null; render(); }
 const nhAgo = t => { const s = (Date.now() - t) / 1000; return s < 60 ? "à l'instant" : s < 3600 ? Math.round(s / 60) + " min" : s < 86400 ? Math.round(s / 3600) + " h" : Math.round(s / 86400) + " j"; };
 function nhBar() { if (!nhOn() || !S) return ""; const can = d => NH.i + d >= 0 && NH.i + d < NH.list.length; const prev = NH.list[NH.i - 1], next = NH.list[NH.i + 1];
   return `<div class="nh"><button class="nh-b" data-act="nhBack" ${can(-1) ? "" : "disabled"} title="${prev ? "Revenir à : " + esc(prev.lab) : "Pas de page précédente"} (Alt+←)" aria-label="Page précédente"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><button class="nh-b" data-act="nhFwd" ${can(1) ? "" : "disabled"} title="${next ? "Aller à : " + esc(next.lab) : "Pas de page suivante"} (Alt+→)" aria-label="Page suivante"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button class="nh-b nh-m ${NH.menu ? "on" : ""}" data-act="nhMenu" title="Pages visitées et récentes" aria-label="Historique de navigation"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="8.5"/></svg></button></div>`; }
@@ -53,7 +55,7 @@ function nhMenuHTML() { if (!NH.menu) return ""; const q = (NH.q || "").toLowerC
     ${R.length ? `<div class="nh-h">Récents <button class="lnk small" data-act="nhClear">Effacer</button></div>${R.slice(0, 12).map((r, k) => `<div class="nh-i"><button class="nh-l" data-act="nhRecGo" data-sig="${esc(r.sig)}"><span class="nh-dot">↺</span><b>${esc(r.lab)}</b><small>${nhAgo(r.at)}</small></button></div>`).join("")}` : ""}</div>`; }
 (function () {
   const _mar = modAfterRender; modAfterRender = function () { const r = _mar.apply(this, arguments); try { nhRecord(); const h = document.querySelector(".hdr"); if (h && nhOn()) { let box = h.querySelector(".nh-host"); if (!box) { box = document.createElement("div"); box.className = "nh-host"; h.insertBefore(box, h.firstChild); } box.innerHTML = nhBar(); } let m = document.getElementById("nhMenu"); if (NH.menu) { if (!m) { m = document.createElement("div"); m.id = "nhMenu"; document.body.appendChild(m); } m.innerHTML = nhMenuHTML(); } else if (m) m.remove(); } catch (e) { console.warn("nh", e); } return r; };
-  window.addEventListener("scroll", () => { NH.lastY = window.scrollY; }, { passive: true });
+  window.addEventListener("scroll", () => { NH.lastY = nhY(); }, { passive: true });
   window.addEventListener("popstate", ev => { if (!nhOn()) return; const n = ev.state && ev.state.nh; if (typeof n === "number" && n !== NH.i) { NH.i = Math.max(0, Math.min(n, NH.list.length - 1)); nhApply(NH.list[NH.i]); } else if (n == null && NH.i > 0) { nhGo(-1); } });
   document.addEventListener("keydown", ev => { if (!nhOn()) return; if (ev.altKey && !ev.ctrlKey && !ev.metaKey && (ev.key === "ArrowLeft" || ev.key === "ArrowRight")) { const t = ev.target; if (t && t.closest && t.closest("textarea")) return; ev.preventDefault(); nhGo(ev.key === "ArrowLeft" ? -1 : 1); } else if (ev.key === "Escape" && NH.menu) { NH.menu = null; render(); } });
   document.addEventListener("mouseup", ev => { if (!nhOn()) return; if (ev.button === 3) { ev.preventDefault(); nhGo(-1); } else if (ev.button === 4) { ev.preventDefault(); nhGo(1); } });

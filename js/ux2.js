@@ -12,7 +12,8 @@
    ========================================================================== */
 function ux2Cfg() { const d = { ptr: "1", load: "1", dur: "1800", rec: "0" }; try { return Object.assign(d, JSON.parse(localStorage.getItem("sc:ux2") || "{}")); } catch (e) { return d; } }
 function ux2Set(k, v) { const c = ux2Cfg(); c[k] = v; try { localStorage.setItem("sc:ux2", JSON.stringify(c)); } catch (e) { } }
-const ux2Mobile = () => { const mt = document.querySelector(".mob-top"); return !!mt && getComputedStyle(mt).display !== "none"; };
+/* affichage mobile : requête média (même seuil que la feuille de style) au lieu de getComputedStyle, qui forçait un recalcul des styles à chaque affichage */
+const UX2_MQ = (typeof matchMedia === "function") ? matchMedia("(max-width:900px)") : null; const ux2Mobile = () => UX2_MQ ? UX2_MQ.matches && !!document.querySelector(".mob-top") : (() => { const mt = document.querySelector(".mob-top"); return !!mt && getComputedStyle(mt).display !== "none"; })();
 
 /* ---------- 1. menu latéral ---------- */
 function ux2Close() { if (!UI.railOpen) return; UI.railOpen = false; const r = document.getElementById("rail"); if (r) r.classList.remove("open"); ux2Sync(); }
